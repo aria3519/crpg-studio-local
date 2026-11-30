@@ -31,7 +31,8 @@ const readTags = (tail: string, data: any, seen: string[]) => {
   const moved = tagsOf(tail, '호감').map(([name = '', by = '', because = '']) => ({ name, by: signed(by), because })).filter(x => x.name);
   // Whom the hero met is who the writer put in front of them (seen); the bookkeeper only words a new one's relation.
   const worded = (Array.isArray(data.relationshipUpdates) ? data.relationshipUpdates : []).filter((u: any) => u?.met === true && typeof u.name === 'string');
-  const met = [...new Set(seen.filter(Boolean))].map(name => ({ name, met: true, relation: String(worded.find((u: any) => u.name === name)?.relation || ''), affection: moved.find(m => m.name === name)?.by || 0 }));
+  // A change, not a value: given as affection, the game (turn.ts) never added it, and 에드리아 stayed 0 after +5 and +3 (5th test).
+  const met = [...new Set(seen.filter(Boolean))].map(name => ({ name, met: true, relation: String(worded.find((u: any) => u.name === name)?.relation || ''), affectionChange: moved.find(m => m.name === name)?.by || 0, because: moved.find(m => m.name === name)?.because || '' }));
   data.relationshipUpdates = [...met, ...moved.filter(m => m.by && !met.some((u: any) => u.name === m.name)).map(m => ({ name: m.name, met: false, affectionChange: m.by, because: m.because }))];
   data.reputationDelta = tagsOf(tail, '명성').reduce((t, [v]) => t + signed(v), 0);
   data.addQuests = tagsOf(tail, '맡음').map(([text = '', giver = '']) => ({ text, giver })).filter(q => q.text);

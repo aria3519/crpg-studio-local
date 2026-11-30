@@ -184,6 +184,10 @@ const STORY_RENAMED: [string, string][] = [
   ["성수병의 독에서 레븐홀트 개척촌을 돌던 약장수의 사탕과 같은 단내가 난다는 말에", "성수병의 독에서 나는 낯선 단내를 묻자"],
   ["실종과 독배, 침몰 사건이 모두 이곳의 지시였다", "여러 도시에서 벌어진 실종과 사건이 모두 이곳의 지시였다"],
   ["보호비를 받으며 오래 봐 온 오틸리에의 서명", "오래 거래해 온 오틸리에의 서명"],
+  // Titles that say what the steps do (5th test 2026-11-27): "지키기" closed with the coffin stolen, "정체" with it still unknown, "바레나에게" on 오틸리에's talk.
+  ["사흘 전 상회 배 침몰을 지켜본 바레나에게 이야기 듣기", "사흘 전 상회 배 침몰과 상회의 입막음 알아내기"],
+  ["출항 전날 몰래 실린 궤짝의 정체 알아보기", "출항 전날 몰래 실린 궤짝을 보낸 자 알아내기"],
+  ["건져 올린 석관을 부두에서 지키기", "건져 올린 석관을 노린 광신도 물리치기"],
 ];
 export const renamePlaces = (text: string) => STORY_RENAMED.reduce((t, [from, to]) => t.split(from).join(to), PLACE_RENAMED.reduce((t, [from, to]) => t.replace(from, to), text));
 // Portals the short-lived auto-linking added (id "<map>-to-<target>") are removed from saved games.
@@ -1529,6 +1533,8 @@ export const fightSim = (g: Game, s: Session, c: CombatState, runs = 800) => {
   simCache.set(key, out);
   return out;
 };
+// Below this share of HP the hero drinks a carried potion in a fight (autoBattleStep).
+export const AUTO_POTION_AT = 0.3;
 export const autoBattleStep = (g: Game, s: Session): Session => {
   const c = s.combat;
   if (!c || c.result) return s;
@@ -1538,6 +1544,15 @@ export const autoBattleStep = (g: Game, s: Session): Session => {
   const lines: string[] = [];
   let enemyHp = c.enemyHp, hp = s.hp, dealt = 0, taken = 0, countered = false, critTaken = false, critDealt = false, finisher = '';
   let shield = c.shield ?? skill('guard'), enemyShield = c.enemyShield || 0;
+  // Low on health, the hero drinks a potion they carry (user 2026-11-30): the fight plays itself, so the button came too late
+  // and 이현욱 lost three fights with two potions in the bag (5th test). Before the blows, so a low hero drinks before falling.
+  let inventory = s.inventory;
+  const potion = enemyHp > 0 && hp > 0 && hp < maxHp * AUTO_POTION_AT ? (inventory || []).find(n => healShareOf(n, infoOf(n, s.itemInfo)) > 0) : undefined;
+  if (potion) {
+    const before = hp; hp = Math.min(maxHp, hp + Math.round(maxHp * healShareOf(potion, infoOf(potion, s.itemInfo))));
+    const i = inventory!.indexOf(potion); inventory = [...inventory!.slice(0, i), ...inventory!.slice(i + 1)];
+    lines.push(`${potion} 사용 — HP ${hp - before} 회복 · 내 HP ${hp}/${maxHp}`);
+  }
   // 출혈 and 독 keep working between rounds; 기절 and 가드 last only this round.
   let bleed = c.foeBleed || 0, bleedTurns = c.foeBleedTurns || 0, poison = c.foePoison || 0, stunned = false, parried = false;
   const foe = c.enemySkill, foeSkill = (id: string) => foe?.id === id ? foe.value : 0, foeLabel = foe ? SKILLS[foe.id].label : '';
@@ -1628,7 +1643,7 @@ export const autoBattleStep = (g: Game, s: Session): Session => {
   const knockedOut = !c.lethal && hp <= 1 && taken > 0;
   const result: CombatState['result'] = enemyHp <= 0 ? 'win' : hp <= 0 || knockedOut ? 'lose' : round > AUTO_BATTLE_LIMIT ? (enemyHp / c.enemyMaxHp < hp / Math.max(1, maxHp) ? 'win' : 'lose') : undefined;
   if (result) lines.push(result === 'win' ? `승리 — ${c.npc}${josa(c.npc, '을')} 쓰러뜨렸다` : knockedOut ? `패배 — ${c.npc}에게 쓰러져 빈사 상태가 됐다 (HP 1)` : `패배 — ${c.npc}에게 쓰러졌다`);
-  return { ...s, hp, ...(maxMana > 0 ? { mana } : {}), combat: { ...c, castGauge: caster ? gauge : undefined, hitRun, takenRun, enemyHp, shield, enemyShield, foeBleed: bleed, foeBleedTurns: bleedTurns, foePoison: poison, round, lastDealt: dealt, lastTaken: taken, last: { allies: allyHits, ...(finisher ? { finisher } : {}), dealt, critDealt: critDealt && dealt > 0, taken: countered ? taken : null, critTaken: critTaken && taken > 0 }, totalDealt: (c.totalDealt || 0) + dealt, totalTaken: (c.totalTaken || 0) + taken, result }, log: [...s.log, ...lines.map(l => `전투: ${l}`)] };
+  return { ...s, hp, ...(potion ? { inventory } : {}), ...(maxMana > 0 ? { mana } : {}), combat: { ...c, castGauge: caster ? gauge : undefined, hitRun, takenRun, enemyHp, shield, enemyShield, foeBleed: bleed, foeBleedTurns: bleedTurns, foePoison: poison, round, lastDealt: dealt, lastTaken: taken, last: { allies: allyHits, ...(finisher ? { finisher } : {}), dealt, critDealt: critDealt && dealt > 0, taken: countered ? taken : null, critTaken: critTaken && taken > 0 }, totalDealt: (c.totalDealt || 0) + dealt, totalTaken: (c.totalTaken || 0) + taken, result }, log: [...s.log, ...lines.map(l => `전투: ${l}`)] };
 };
 // A check rolled just before a fight changes the fight itself, whatever the narration said: the GM's text alone left no visible difference.
 // openCut is a share of the foe's health, taken in startCombat because that's where its real health is settled.

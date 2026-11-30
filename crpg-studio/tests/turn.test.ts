@@ -364,6 +364,8 @@ test('a place in this city by one word of its name moves there; a word two place
   assert.equal(routeFor(g, saretta, '성소에 들러 사제에게 옛 기록을 보여 달라고 청한다.')?.place, '파도의 성소');
   assert.equal(routeFor(g, saretta, '관측소로 가서 일지를 찾는다.')?.place, '마탑 항구 관측소');
   assert.equal(routeFor(g, saretta, '여관에 들러 쉰다.')?.place, '갈매기 둥지 여관');
+  // A decision option is the game text the AI never reads for a place; the game reads it (5th test: picked three times, no move).
+  assert.equal(routeFor(g, saretta, '산호 동굴 해안의 바닷길로 혼자 먼저 들어간다')?.pin?.name, '산호 동굴 해안');
   assert.equal(routeFor(g, saretta, '성소의 기록을 들고 간다.'), undefined, 'not headed there: no move');
   const raven = at('레븐홀트');
   assert.equal(routeFor(g, raven, '북문으로 이동한다.')?.place, '북문 초소');
@@ -499,7 +501,8 @@ test("what a scene or talk did is the writer's tags, not the bookkeeper's readin
   assert.deepEqual(scene.goes, [{ do: '진흙 골목으로 가서 핍을 찾는다', to: '진흙 골목', talk: '핍', fight: '' }, { do: '늑대에게 덤빈다', to: '', talk: '', fight: '늑대' }, { do: '쪽지를 읽는다', to: '', talk: '', fight: '' }]);
   assert.deepEqual(scene.addQuests, [{ text: '쪽지 주인 찾기', giver: '핍' }]);
   assert.deepEqual([scene.completedQuests, scene.reputationDelta, scene.xpGain, scene.trained, scene.hpDelta], [['창고 지키기'], 30, 'deed', ['agility'], -4]);
-  assert.deepEqual(scene.relationshipUpdates, [{ name: '카시아', met: true, relation: '장물아비', affection: 0 }, { name: '핍', met: false, affectionChange: 5, because: '약속을 지키는 사람' }], 'who was met is kept; goodwill is the tag');
+  assert.deepEqual(scene.relationshipUpdates, [{ name: '카시아', met: true, relation: '장물아비', affectionChange: 0, because: '' }, { name: '핍', met: false, affectionChange: 5, because: '약속을 지키는 사람' }], 'who was met is kept; goodwill is the tag');
+  assert.deepEqual(read('【진흙 골목 · 밤】 카시아가 웃습니다.\n---\n[등장: 카시아]\n1. 떠난다\n[호감: 카시아 | +5 | 약속을 지킴]', '').relationshipUpdates, [{ name: '카시아', met: true, relation: '', affectionChange: 5, because: '약속을 지킴' }], 'the person in front is moved as a change, which the game adds (에드리아 stayed 0, 5th test)');
   const quiet = read('【진흙 골목 · 밤】 비가 옵니다.\n---\n1. 기다린다', '');
   assert.deepEqual([quiet.completedQuests, quiet.addQuests, quiet.reputationDelta, quiet.xpGain, quiet.hpDelta, quiet.relationshipUpdates], [[], [], 0, '', 0, []], 'no tag, nothing happened');
   const hit = read('【숲 · 밤】 늑대가 덤벼듭니다.\n---\n[전투: 늑대]', '', { ambush: '곰', presentNpcs: ['핍'] });
@@ -627,6 +630,8 @@ test('goodwill rises once per liked deed in five actions, and a first impression
     const two = applyReply(g, one, { ...structuredClone(t.data), ...up }, t.message, t.ctx || {}).session;
     const a = (x: typeof s) => x.relationships!.find(r => r.name === who)!.affection;
     assert.equal(a(two), a(one), 'the same like again right away adds nothing');
+    const met = applyReply(g, s, { ...structuredClone(t.data), relationshipUpdates: [{ name: who, met: true, relation: '', affectionChange: 5, because: '좋아하는 일' }] }, t.message, t.ctx || {}).session;
+    assert.equal(a(met), Math.min(100, a(s) + 5), 'a change for someone met (in front) is added too');
   }
   const fresh = applyReply(g, { ...s, relationships: [] }, { ...structuredClone(t.data), text: '새로운 넬이 있다', relationshipUpdates: [{ name: '넬', met: true, relation: '초면', affection: 40 }] }, t.message, t.ctx || {}).session;
   const nel = fresh.relationships!.find(r => r.name === '넬');
@@ -1118,4 +1123,14 @@ test('the hero keeps one register per person and loosens it once close', () => {
   readWritten({ body: {} as never, state: {} as never, data, prewritten: '그 검이 눈에 들어오셨습니까?\n---\n[말투: 해요체]\n1. 네, 조사하러 왔어요.\n2. 먼저 보여 주세요.\n3. 아니요.', mode: 'talk', partner: '카시아' } as never);
   assert.equal(data.heroRegister, '해요체');
   assert.deepEqual(data.choices, ['네, 조사하러 왔어요.', '먼저 보여 주세요.', '아니요.']);
+});
+// Low in a fight, a carried potion is drunk by itself (user 2026-11-30): the fight plays itself, so a button came too late.
+test('a potion is drunk in a fight when health runs low', () => {
+  const t0 = turns.find(x => x.name.includes('다이어울프'))!, g = gameOf(t0.gameId);
+  const s = { ...structuredClone(t0.session), level: 8, mode: 'combat' } as Session, max = maxHpOf(g, s);
+  const fight = { ...foeCombat({ npc: '해골 병사', monster: true }, 3, 8), round: 1, lethal: true };
+  const low = autoBattleStep(g, { ...s, hp: Math.max(2, Math.floor(max * 0.2)), inventory: ['회복 물약', '낡은 롱소드'], combat: fight });
+  assert.ok(low.log.some(l => l.startsWith('전투: 회복 물약 사용 — ')) && !(low.inventory || []).includes('회복 물약'), 'no potion at 20% HP');
+  const fine = autoBattleStep(g, { ...s, hp: max, inventory: ['회복 물약'], combat: fight });
+  assert.deepEqual(fine.inventory, ['회복 물약'], 'drunk at full HP');
 });

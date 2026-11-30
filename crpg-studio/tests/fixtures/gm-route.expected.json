@@ -344,7 +344,7 @@
      "name": "넬",
      "met": true,
      "relation": "",
-     "affection": 0
+     "affectionChange": 0
     }
    ],
    "choices": [],
@@ -704,7 +704,7 @@
      "name": "넬",
      "met": true,
      "relation": "",
-     "affection": 0
+     "affectionChange": 0
     }
    ],
    "choices": [
@@ -846,7 +846,7 @@
      "name": "넬",
      "met": true,
      "relation": "",
-     "affection": 0
+     "affectionChange": 0
     }
    ],
    "choices": [],
