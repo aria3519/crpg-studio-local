@@ -51,7 +51,8 @@ export const MAIN_PROLOGUES: Record<string, MainPrologue> = {
       ] },
       // 2막 잿빛 바다 (사레타 · 해신의 섬)
       { q: '기사단의 세금 마차를 사레타까지 호송하기', beats: [
-        { do: 'defeat', foe: '고블린 약탈대', at: ['그림우드'], then: '사레타로 가는 가도의 숲길에서 세금 마차를 덮친 고블린 약탈대를 물리치고, 마차는 다시 사레타로 향한다' },
+        // On the road it names (5th test 2026-11-29): 그림우드 is off the way to 사레타, so the wagon reached 사레타 with this step undone and the goal never closed.
+        { do: 'defeat', foe: '고블린 약탈대', at: ['금지된 상회 본거지'], then: '사레타로 가는 가도의 숲길에서 세금 마차를 덮친 고블린 약탈대를 물리치고, 마차는 다시 사레타로 향한다' },
         { do: 'reach', at: ['사레타'], with: ['오틸리에 마른'], then: '사레타에서 세금을 왕도로 실어 갈 금저울 상회 대리인 오틸리에 마른에게 마차를 넘기자, 오틸리에가 당신의 문장을 보고 "그 문장은 여기서 오래전에 지워졌답니다"라며 웃는다. 그 이름이 아직 남은 곳이라면 선원들이 기도하는 파도의 성소 옛 기록이나 마탑 항구 관측소 일지뿐일 거라고 덧붙인다' },
       ] },
       { q: '파도의 성소와 마탑 항구 관측소에서 가문의 옛 기록 찾기', beats: [

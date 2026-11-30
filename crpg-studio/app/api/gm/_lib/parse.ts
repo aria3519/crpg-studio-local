@@ -93,6 +93,8 @@ export function readWritten(c: Ctx) {
     // Where each way on goes is the writer's tag on it; the settled action is the first of them.
     data.goes = end ? [...read, ...(read[0] && data.nextAction ? [{ ...read[0], do: data.nextAction }] : [])] : [];
     readTags(tail, data, [partner]);
+    const register = ownTag(tail, '말투')[0]?.replace(/\s/g, '');
+    data.heroRegister = ['하십시오체', '해요체', '반말'].find(r => register === r || (r === '반말' && register === '해체')) || '';
     if (!lines.length) answeredByTag(tail, data);
     // Every ended talk offers the ways on for the player to pick (the settled action among them), never played for them.
     data.afterChoices = end ? numbered.filter(l => !FOREIGN_SCRIPT.test(l)) : [];

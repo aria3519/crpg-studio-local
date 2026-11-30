@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { applyReply, type TurnContext } from '../app/_lib/game/turn';
-import { NPC_LOOKS, withRealm, withSettled, beatBrief, renamePlaces, duelBeat, metNames, foundHere, routeFor, placeHeading, bestGear, growStats, heroFits, relationOf, unnamedScene, spendStat, growthFields, playerPower, fightOdds, foeCombat, gmGoal, goalHere, stepBeat, stepToCheck, storyStatus, withoutUnmetNames, focusAfter, goalsFinished, preparedGoal, guideOf, ownStoryOpen, heldGoal, personalStories, withNextMain, joinTemp, playerActs, dismissTemps, maxHpOf, refitHp, storyFoes, writerFoes, storyProgress, withStory, finalBoss, finaleQuest, bossPlace, foeLevel, defaultMapGenre, npcWhereabouts, goalPath, storyCastFull, storyNpcsAfter, mapRoute, reachablePins, asideClue, questWeight, applyQuests, questsOf, checkDc, impactOf, fightEdge, pendingChoice, storyFight, storyEnds, sellJunk, junkOf, rollOutcome, type Game, type Session, chaptersOpen, promptUpToAct, regionQuestsOf, regionOpen, bossOpen, storyPointsOf, alikeQuest, gritOf, maxManaOf, autoBattleStep, finisherOf, defeatCost, passedBy, joinChance, withXp, foughtBeat } from '../app/_lib/game/core';
+import { registerFor, type Register, NPC_LOOKS, withRealm, withSettled, beatBrief, renamePlaces, duelBeat, metNames, foundHere, routeFor, placeHeading, bestGear, growStats, heroFits, relationOf, unnamedScene, spendStat, growthFields, playerPower, fightOdds, foeCombat, gmGoal, goalHere, stepBeat, stepToCheck, storyStatus, withoutUnmetNames, focusAfter, goalsFinished, preparedGoal, guideOf, ownStoryOpen, heldGoal, personalStories, withNextMain, joinTemp, playerActs, dismissTemps, maxHpOf, refitHp, storyFoes, writerFoes, storyProgress, withStory, finalBoss, finaleQuest, bossPlace, foeLevel, defaultMapGenre, npcWhereabouts, goalPath, storyCastFull, storyNpcsAfter, mapRoute, reachablePins, asideClue, questWeight, applyQuests, questsOf, checkDc, impactOf, fightEdge, pendingChoice, storyFight, storyEnds, sellJunk, junkOf, rollOutcome, type Game, type Session, chaptersOpen, promptUpToAct, regionQuestsOf, regionOpen, bossOpen, storyPointsOf, alikeQuest, gritOf, maxManaOf, autoBattleStep, finisherOf, defeatCost, passedBy, joinChance, withXp, foughtBeat } from '../app/_lib/game/core';
 import { knownName } from '../app/api/gm/_lib/speech';
 import { takeSettled } from '../app/api/gm/_lib/parse';
 import { alignEngineRules, DEATH_RULE } from '../app/_lib/engine-rules';
@@ -1084,4 +1084,38 @@ test('an unmet person reaches the writer by look only, and the tags find her aga
   assert.deepEqual(data.presentNpcs, ['미라벨 크로우']);
   assert.equal((data.goes as { talk: string }[])[0].talk, '미라벨 크로우');
   assert.equal((data.choices as string[])[0], '견습 기록관에게 번호를 묻는다', 'the player still reads her look');
+});
+
+// 5th test (2026-11-29): the escort's raiders waited at 그림우드, off the road to 사레타, so the goal could never close.
+test('the escort is ambushed on the road it travels', () => {
+  const map = games.flatMap(g => g.maps || []).find(m => m.pins.some(p => p.name === '레븐홀트') && m.pins.some(p => p.name === '사레타'))!;
+  const at = (n: string) => map.pins.find(p => p.name === n)!;
+  const raid = MAIN_PROLOGUES['잿빛 문장의 기사']?.questChain?.find(q => q.q.includes('세금 마차'))?.beats?.[0];
+  assert.ok(raid && raid.do === 'defeat' && raid.at);
+  const road = mapRoute(map, at('레븐홀트'), at('사레타').id).map(p => p.name);
+  assert.ok(raid.at.some(w => road.includes(w)), `${raid.at} not on ${road.join(' → ')}`);
+});
+
+// Going to someone opens the talk with them; someone walking up to the hero still asks 대화하기/무시하기.
+test('a talk the player went for is marked sought', () => {
+  const t = turns.find(x => !x.session.mode && !x.session.threat)!;
+  const go = replay({ ...t, message: '시스템이 이동을 확정했습니다. 플레이어가 한 행동: "북문 초소로 가서 에드리아 하르트에게 보고한다.". 도착한 장면을 쓰세요.', data: { ...t.data, talkTo: '에드리아 하르트' } });
+  assert.deepEqual(go.session.talkPurpose, { npc: '에드리아 하르트', action: '북문 초소로 가서 에드리아 하르트에게 보고한다.', sought: true });
+  const came = replay({ ...t, message: '주변을 살핀다', data: { ...t.data, talkTo: '에드리아 하르트' } });
+  assert.equal(came.session.talkPurpose?.sought, undefined);
+});
+
+// The hero's register with a person: set once by the writer's [말투], loosened one step by the game as they grow close, never back.
+test('the hero keeps one register per person and loosens it once close', () => {
+  const s = (first: Register, now: Register, affection = 0, party: string[] = []) => ({ heroRegister: { 카시아: { first, now } }, relationships: [{ name: '카시아', affection }], party } as unknown as Session);
+  assert.deepEqual(registerFor({} as Session, '카시아'), { soften: false });
+  assert.deepEqual(registerFor(s('하십시오체', '하십시오체'), '카시아'), { now: '하십시오체', soften: false });
+  assert.deepEqual(registerFor(s('하십시오체', '하십시오체', 45), '카시아'), { now: '해요체', soften: true });
+  assert.deepEqual(registerFor(s('하십시오체', '해요체', 90, ['카시아']), '카시아'), { now: '해요체', soften: false }, 'a superior never hears 반말');
+  assert.deepEqual(registerFor(s('해요체', '해요체', 0, ['카시아']), '카시아'), { now: '반말', soften: true });
+  assert.deepEqual(registerFor(s('해요체', '반말', -50), '카시아'), { now: '반말', soften: false }, 'never back');
+  const data: Record<string, unknown> = {};
+  readWritten({ body: {} as never, state: {} as never, data, prewritten: '그 검이 눈에 들어오셨습니까?\n---\n[말투: 해요체]\n1. 네, 조사하러 왔어요.\n2. 먼저 보여 주세요.\n3. 아니요.', mode: 'talk', partner: '카시아' } as never);
+  assert.equal(data.heroRegister, '해요체');
+  assert.deepEqual(data.choices, ['네, 조사하러 왔어요.', '먼저 보여 주세요.', '아니요.']);
 });

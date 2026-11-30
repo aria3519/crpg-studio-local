@@ -328,6 +328,20 @@ export type StoryHook = { at: string; choice: string; event: string };
 // reactions: people elsewhere hearing of what the hero did, put in the log (세상:) on the next action, with their goodwill change.
 export type WorldReaction = { who: string; text: string; affection: number };
 // The log line the player reads: the director writes as a record-keeper ("주인공"), the play calls the hero 당신 (4차). Same batchim, so the particles fit.
+// How the hero talks to each person (user 2026-11-30): set once, at their first talk, by the writer ([말투]); after that the
+// game alone loosens it one step as they grow close (affection 40 or a companion), never back, and never to 반말 with one
+// first met as a superior. Asked anew every talk, the hero told 카시아 "말씀드리겠습니다" and then "조사하고 있어요".
+export const REGISTERS = ['하십시오체', '해요체', '반말'] as const;
+export type Register = typeof REGISTERS[number];
+export const CLOSE_AFFECTION = 40;
+export const registerFor = (s: Session, npc: string): { now?: Register; soften: boolean } => {
+  const r = s.heroRegister?.[npc];
+  if (!r) return { soften: false };
+  const close = (s.party || []).includes(npc) || ((s.relationships || []).find(x => x.name === npc)?.affection ?? 0) >= CLOSE_AFFECTION;
+  const want = close ? (r.first === '하십시오체' ? '해요체' : '반말') : r.first;
+  const now = REGISTERS.indexOf(want) > REGISTERS.indexOf(r.now) ? want : r.now;
+  return { now, soften: now !== r.now };
+};
 export const worldLine = (r: WorldReaction) => `세상: ${r.who} — ${r.text.replace(/주인공/g, '당신')}`;
 export type DirectorNotes = { fixes: string[]; upTo: number; at: number; hooks?: StoryHook[]; place?: string; threads?: string[]; consequences?: string[]; goals?: string[]; reactions?: WorldReaction[] };
 // mana: current mana (max: maxManaOf); unset means full. talkAccept: the line that wraps up this talk.
@@ -351,7 +365,7 @@ export type DirectorNotes = { fixes: string[]; upTo: number; at: number; hooks?:
 // choiceDest: where each action on offer goes, as the bookkeeper read it ('' stays); the game moves by it (page.tsx routeOf).
 // choiceTalk: who each action on offer speaks to, as the bookkeeper read it ('' nobody); the play screen opens that talk.
 // choiceFight: who each action on offer attacks ('' nobody), as the bookkeeper read it; the play screen opens that fight.
-export type Session = { settled?: string[]; choiceDest?: Record<string, string>; choiceTalk?: Record<string, string>; choiceFight?: Record<string, string>; task?: { text: string; at: number }; away?: { place: string; goal: string }; delivered?: string[]; statPoints?: number; talkTask?: string; likedAt?: Record<string, number>; tempSince?: Record<string, number>; tempPending?: { npc: string; goal: string }; talkJoin?: boolean; tempParty?: Record<string, string>; echoes?: { text: string; at: number }[]; bossEdge?: number; placeArrive?: Record<string, string>; shownNext?: string[]; storyPoints?: number; bossDown?: boolean; storyNpcs?: { goal: string; names: string[] }; runId?: string; typed?: boolean; talkNext?: string; talkChoices?: string[]; talkPurpose?: { npc: string; action: string }; storyPlan?: string; focus?: string; focusAt?: number; placeSeedsV?: number; placeSeeds?: Record<string, string>; npcCards?: Record<string, string>; directorNotes?: DirectorNotes; metNpcs?: string[]; clashed?: Record<string, number>; talkEnded?: boolean; talkAccept?: string; mana?: number; recentFoes?: string[]; scenePlace?: string; lastEventXp?: number; revivals?: number; rewind?: Session; savePoint?: boolean; itemInfo?: Record<string, ItemInfo>; equipped?: Equipped; lastInterference?: number; training?: Record<string, number>; threat?: Threat; ambushNext?: Threat; dead?: boolean /* saves from before 2026-11-23 only: they wake at HP 1 on load */; memory?: StoryMemory; npcVoices?: Record<string, string>; npcNotes?: Record<string, string>; quests?: string[]; questGivers?: Record<string, string>; inviteRefusals?: Record<string, number>; npcCombat?: Record<string, { hp: number; dc: number; damage: number; power?: number }>; level?: number; xp?: number; npcPower?: Record<string, number>; companions?: Record<string, { level: number; xp: number }>; reputation?: number; party?: string[];currentGoal?: string; goalCompleted?: boolean; relationships?: Relationship[]; suggestedActions?: string[]; pendingCheck?: DiceCheck | null; lastCheck?: DiceResult | null; characterValues?: Record<string,string>; characterEquipment?: Record<string,string>; characterGold?: number; mapId?: string; pinId?: string; gameId: string; x: number; y: number; hp: number; roll: number | null; log: string[]; inventory?: string[]; flags?: string[]; triggeredEvents?: string[]; activeImageKey?: string; sceneNpcs?: string[]; handledNpcs?: string[]; mode?: 'talk' | 'combat'; talkNpc?: string; combat?: CombatState | null; travel?: {mapId:string; destinationId:string; remaining:number; total:number} };
+export type Session = { settled?: string[]; choiceDest?: Record<string, string>; choiceTalk?: Record<string, string>; choiceFight?: Record<string, string>; task?: { text: string; at: number }; away?: { place: string; goal: string }; delivered?: string[]; statPoints?: number; talkTask?: string; likedAt?: Record<string, number>; tempSince?: Record<string, number>; tempPending?: { npc: string; goal: string }; talkJoin?: boolean; tempParty?: Record<string, string>; echoes?: { text: string; at: number }[]; bossEdge?: number; placeArrive?: Record<string, string>; shownNext?: string[]; storyPoints?: number; bossDown?: boolean; storyNpcs?: { goal: string; names: string[] }; runId?: string; typed?: boolean; talkNext?: string; talkChoices?: string[]; talkPurpose?: { npc: string; action: string; sought?: boolean }; heroRegister?: Record<string, { first: Register; now: Register }>; termsSaid?: boolean; storyPlan?: string; focus?: string; focusAt?: number; placeSeedsV?: number; placeSeeds?: Record<string, string>; npcCards?: Record<string, string>; directorNotes?: DirectorNotes; metNpcs?: string[]; clashed?: Record<string, number>; talkEnded?: boolean; talkAccept?: string; mana?: number; recentFoes?: string[]; scenePlace?: string; lastEventXp?: number; revivals?: number; rewind?: Session; savePoint?: boolean; itemInfo?: Record<string, ItemInfo>; equipped?: Equipped; lastInterference?: number; training?: Record<string, number>; threat?: Threat; ambushNext?: Threat; dead?: boolean /* saves from before 2026-11-23 only: they wake at HP 1 on load */; memory?: StoryMemory; npcVoices?: Record<string, string>; npcNotes?: Record<string, string>; quests?: string[]; questGivers?: Record<string, string>; inviteRefusals?: Record<string, number>; npcCombat?: Record<string, { hp: number; dc: number; damage: number; power?: number }>; level?: number; xp?: number; npcPower?: Record<string, number>; companions?: Record<string, { level: number; xp: number }>; reputation?: number; party?: string[];currentGoal?: string; goalCompleted?: boolean; relationships?: Relationship[]; suggestedActions?: string[]; pendingCheck?: DiceCheck | null; lastCheck?: DiceResult | null; characterValues?: Record<string,string>; characterEquipment?: Record<string,string>; characterGold?: number; mapId?: string; pinId?: string; gameId: string; x: number; y: number; hp: number; roll: number | null; log: string[]; inventory?: string[]; flags?: string[]; triggeredEvents?: string[]; activeImageKey?: string; sceneNpcs?: string[]; handledNpcs?: string[]; mode?: 'talk' | 'combat'; talkNpc?: string; combat?: CombatState | null; travel?: {mapId:string; destinationId:string; remaining:number; total:number} };
 export type View = 'library' | 'edit' | 'play';
 export type Tab = 'prompt' | 'map' | 'assets' | 'settings' | 'register';
 export const initial: Game = { characterConfig: defaultCharacterConfig(), showHpBar: true, showEquipment: true, showDice: true, startingEquipment: '낡은 검, 가죽 갑옷, 회복 물약', playMode: 'single', minPlayers: 2, maxPlayers: 4, id: 'sample', name: '잊혀진 던전', description: '고대 유적을 탐험하는 판타지 TRPG', world: '고대 왕국의 유적이 발견되었다. 플레이어는 유적을 탐험하는 모험가다.', rules: 'D20 판정. 10 이상 보통 성공, 15 이상 어려운 성공. 같은 맵 안에서는 장소를 자유롭게 선택하고 다른 맵으로는 포탈을 통해 이동한다. 전투 및 아이템 사용은 추후 규칙 모듈로 확장.', gm: '몰입감 있는 한국어 판타지 TRPG GM. 플레이어의 행동을 임의로 확정하지 말고 결과를 설명한다.', hp: 100, size: 7, created: 0, prompt: '고대 왕국의 유적이 발견되었다. 플레이어는 유적을 탐험하는 모험가다.\nD20 판정을 사용한다.\nGM은 플레이어의 행동을 임의로 확정하지 않는다.', assets: [], imageRows: [], imageColumns: [], imageCells: [], mapImage: '', registrationDescription: '', genre: 'RPG / 탐험', gameType: 'RPG / 탐험', cooperation: '협동', progression: '턴제', playTime: '장기 캠페인', hashtags: [], audience: '전체 이용가' };
@@ -1490,19 +1504,26 @@ export const fightOdds = (g: Game, s: Session, c: CombatState) => {
 // The same auto battle as play (autoBattleStep), run a number of times: how often the hero wins, the share of HP it costs, and
 // the damage each side deals a round.
 const simCache = new Map<string, { win: number; loss: number; heroRound: number; foeRound: number }>();
-export const fightSim = (g: Game, s: Session, c: CombatState, runs = 150) => {
+// 800 runs: at 150 one 73% fight read anywhere from 71% to 77%, across the 75% line between 위험 and 승산 있음.
+export const fightSim = (g: Game, s: Session, c: CombatState, runs = 800) => {
   // The whole fight in the key: without the foe's own numbers a boss and an ordinary foe of one level shared one result (85% / 46%).
   const key = JSON.stringify([c, s.hp, s.mana, s.level, s.equipped, s.itemInfo, s.characterValues, s.party, g.wizardStart, runs]), hit = simCache.get(key);
   if (hit) return hit;
   let wins = 0, lost = 0, dealt = 0, taken = 0, rounds = 0;
   const start = Math.max(1, s.hp);
-  for (let i = 0; i < runs; i++) {
-    let x: Session = { ...s, log: [], mode: 'combat', combat: { ...c, lethal: true, round: Math.max(1, c.round || 0) } }, k = 0;
-    for (; k < AUTO_BATTLE_LIMIT * 2 && x.combat && !x.combat.result; k++) x = autoBattleStep(g, x);
-    if (x.combat?.result === 'win') wins++;
-    lost += Math.min(1, Math.max(0, (start - x.hp) / start));
-    dealt += Math.max(0, c.enemyHp - Math.max(0, x.combat?.enemyHp ?? 0)); taken += Math.max(0, start - Math.max(0, x.hp)); rounds += Math.max(1, k);
-  }
+  // The same dice every time for the same fight (5th test 2026-11-29): fresh dice read one 73% fight as 77% (승산 있음) and then 71% (위험).
+  let seed = [...key].reduce((h, ch) => Math.imul(h ^ ch.charCodeAt(0), 16777619), 2166136261) >>> 0;
+  const dice = Math.random;
+  Math.random = () => { seed = (seed + 0x6D2B79F5) >>> 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  try {
+    for (let i = 0; i < runs; i++) {
+      let x: Session = { ...s, log: [], mode: 'combat', combat: { ...c, lethal: true, round: Math.max(1, c.round || 0) } }, k = 0;
+      for (; k < AUTO_BATTLE_LIMIT * 2 && x.combat && !x.combat.result; k++) x = autoBattleStep(g, x);
+      if (x.combat?.result === 'win') wins++;
+      lost += Math.min(1, Math.max(0, (start - x.hp) / start));
+      dealt += Math.max(0, c.enemyHp - Math.max(0, x.combat?.enemyHp ?? 0)); taken += Math.max(0, start - Math.max(0, x.hp)); rounds += Math.max(1, k);
+    }
+  } finally { Math.random = dice; }
   const out = { win: wins / runs, loss: lost / runs, heroRound: dealt / rounds, foeRound: taken / rounds };
   if (simCache.size > 50) simCache.clear();
   simCache.set(key, out);
