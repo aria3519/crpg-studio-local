@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { applyReply, type TurnContext } from '../app/_lib/game/turn';
-import { registerFor, type Register, NPC_LOOKS, withRealm, withSettled, beatBrief, renamePlaces, duelBeat, metNames, foundHere, routeFor, placeHeading, bestGear, growStats, heroFits, relationOf, unnamedScene, spendStat, growthFields, playerPower, fightOdds, foeCombat, gmGoal, goalHere, stepBeat, stepToCheck, storyStatus, withoutUnmetNames, focusAfter, goalsFinished, preparedGoal, guideOf, ownStoryOpen, heldGoal, personalStories, withNextMain, joinTemp, playerActs, dismissTemps, maxHpOf, refitHp, storyFoes, writerFoes, storyProgress, withStory, finalBoss, finaleQuest, bossPlace, foeLevel, defaultMapGenre, npcWhereabouts, goalPath, storyCastFull, storyNpcsAfter, mapRoute, reachablePins, asideClue, questWeight, applyQuests, questsOf, checkDc, impactOf, fightEdge, pendingChoice, withDecision, storyFight, storyEnds, sellJunk, junkOf, rollOutcome, type Game, type Session, chaptersOpen, promptUpToAct, regionQuestsOf, regionOpen, bossOpen, storyPointsOf, alikeQuest, gritOf, maxManaOf, autoBattleStep, finisherOf, defeatCost, passedBy, joinChance, withXp, foughtBeat } from '../app/_lib/game/core';
+import { registerFor, type Register, NPC_LOOKS, withRealm, withSettled, beatBrief, renamePlaces, duelBeat, metNames, foundHere, routeFor, placeHeading, bestGear, growStats, heroFits, relationOf, unnamedScene, spendStat, growthFields, playerPower, fightOdds, foeCombat, gmGoal, goalHere, stepBeat, stepToCheck, storyStatus, withoutUnmetNames, focusAfter, goalsFinished, preparedGoal, guideOf, ownStoryOpen, heldGoal, personalStories, withNextMain, joinTemp, playerActs, dismissTemps, maxHpOf, refitHp, storyFoes, writerFoes, storyProgress, withStory, finalBoss, finaleQuest, bossPlace, foeLevel, defaultMapGenre, npcWhereabouts, goalPath, storyCastFull, storyNpcsAfter, mapRoute, reachablePins, asideClue, questWeight, applyQuests, questsOf, checkDc, impactOf, fightEdge, pendingChoice, storyFight, storyEnds, sellJunk, junkOf, rollOutcome, type Game, type Session, chaptersOpen, promptUpToAct, regionQuestsOf, regionOpen, bossOpen, storyPointsOf, alikeQuest, gritOf, maxManaOf, autoBattleStep, finisherOf, defeatCost, passedBy, joinChance, withXp, foughtBeat } from '../app/_lib/game/core';
 import { knownName } from '../app/api/gm/_lib/speech';
 import { takeSettled } from '../app/api/gm/_lib/parse';
 import { alignEngineRules, DEATH_RULE } from '../app/_lib/engine-rules';
@@ -839,18 +839,14 @@ test('playtest 1119: the numbers are the game\'s (no second hit after a won figh
   assert.equal(fightEdge(g, failed, '해골 병사').hp, failed.hp, 'a failed roll costs its HP once, not again when the fight starts');
 });
 
-test('playtest 1119: a decision is offered word for word, and the story\'s fight comes where it waits', () => {
+test('playtest 1119: a decision is the scene writer job to offer and to mark done, and the story\'s fight comes where it waits', () => {
   const dec = playtest('follows the footprints'), g = gameOf(dec.gameId), q = '엘프와 변경백가가 부딪치기 전에 사태 수습하기';
   const r = replay(dec).session, options = pendingChoice(g, r);
   assert.equal(options.length, 2, 'the reworded pick did not decide');
-  assert.ok(options.every(o => (r.suggestedActions || []).includes(o)), 'the game offers the options themselves');
-  // The scene's own wording of an option carried where it goes and who it meets; the option takes them over (오틸리에, 2026-11-30).
-  const own = `상인 주거지로 가서 ${options[0]}.`;
-  const carried = withDecision(g, { ...r, suggestedActions: [own, '숲을 살핀다'], choiceDest: { [own]: '상인 주거지' }, choiceTalk: { [own]: '오틸리에 마른' } });
-  assert.ok(!(carried.suggestedActions || []).includes(own), 'the like choice gives way to the option');
-  assert.equal(carried.choiceDest?.[options[0]], '상인 주거지', 'the option goes where the like choice went');
-  assert.equal(carried.choiceTalk?.[options[0]], '오틸리에 마른', 'and meets whom it met');
-  assert.equal(carried.choiceDest?.[options[1]], undefined, 'an option with no like choice stays where the hero is');
+  // The writer's own choices stand, with where each goes: the game no longer puts the options' words in their place (2026-11-30).
+  const own = applyReply(g, structuredClone(r), { text: '【그림우드 · 낮】 결정할 때다.', choices: ['왕궁으로 가서 테오도라에게 원본을 넘긴다.', '숲을 살핀다'], goes: { '왕궁으로 가서 테오도라에게 원본을 넘긴다.': '왕궁' } } as never, '주위를 본다').session;
+  assert.deepEqual(own.suggestedActions, ['왕궁으로 가서 테오도라에게 원본을 넘긴다.', '숲을 살핀다'], 'the writer choices, not the options');
+  assert.equal(own.choiceDest?.['왕궁으로 가서 테오도라에게 원본을 넘긴다.'], '왕궁', 'and where it read each goes');
   // Picking it counts when the bookkeeper reads the scene as that decision (stepDone), not by the option's words (user 2026-11-26).
   const picked = applyReply(g, structuredClone(r), { text: '【그림우드 · 낮】 당신이 결정을 내립니다.', choices: ['숲을 나선다'], stepDone: true }, options[1]).session;
   assert.deepEqual(pendingChoice(g, picked), []);

@@ -637,19 +637,10 @@ export const foughtBeat = (g: Game, s: Session, foe: string) => {
   const at = s.log.map(l => /^전투: (승리|패배) — /.test(l)).lastIndexOf(true), { beat } = beatNow(g, at < 0 ? s : { ...s, log: s.log.slice(0, at) });
   return beat?.do === 'defeat' && beat.foe === foe ? beat : undefined;
 };
-// The decision the current goal waits on: the game offers its options as the choices, so picking one is the decision.
-// Left to the writer, the options came back reworded and the pick never counted.
+// The decision the current goal waits on (the writer is told its options; it is done when the writer marks it).
 export const pendingChoice = (g: Game, s: Session): string[] => { const { beat } = beatNow(g, s); return beat?.do === 'choose' ? beat.options : []; };
-// Those options first, word for word, wherever the next choices are set (a scene, the end of a talk); the scene's own fill the rest.
-// An option takes over the scene's like choice and what it read of it (where it goes, who it meets): "장부를 오틸리에에게
-// 돌려준다" stood in for "상인 주거지로 가서 …", lost the move and was picked four times at the dock (5th test 2026-11-30).
-export const withDecision = (g: Game, s: Session): Session => {
-  const decide = !s.mode ? pendingChoice(g, s) : [];
-  if (!decide.length) return s;
-  const own = s.suggestedActions || [], like = (o: string) => own.find(c => alikeQuest(o, c));
-  const carry = (m?: Record<string, string>) => { if (!m) return m; const out = { ...m }; for (const o of decide) { const c = like(o); if (c && m[c] && !out[o]) out[o] = m[c]; } return out; };
-  return { ...s, suggestedActions: [...decide, ...own.filter(c => !decide.some(o => alikeQuest(o, c)))].slice(0, 3), choiceDest: carry(s.choiceDest), choiceTalk: carry(s.choiceTalk), choiceFight: carry(s.choiceFight) }; // 3: what the play screen shows
-};
+// The scene writer offers a decision's options as it sees fit (where each goes, whom it meets) and marks it done ([단계 완료]);
+// the game no longer puts its own words in their place: matched by wording, they lost the writer's move (오틸리에, 테오도라 2026-11-30).
 // The story's fight the hero stands at: the current goal's 'defeat' beat, or, while the goal waits only on a decision (or is
 // done), the next step's opening fight. The game sets it on the hero; the writer never brought 회색 탑's 광신도 and looped the
 // rescue for 25 turns instead (2026-11-19).
