@@ -38,7 +38,7 @@ export function underCap(req: Request, kind: string, cap: number) {
 }
 // The beta's day is Korea's: today's counts start over at 00:00 KST.
 export const kstDay = (at = Date.now()) => new Date(at + 9 * 3600e3).toISOString().slice(0, 10);
-// The whole beta's daily AI budget, a cost guard over everyone (each account's own day is DAILY_TURNS). It was also 400 calls
+// The whole beta's daily AI budget, a cost guard over everyone (each account has only its turns in all). It was also 400 calls
 // an IP: five testers on one office IP shared it and were all stopped after 129 turns (a turn is 2-3 calls, not 1.5).
 // shortcut: counted in memory, reset on restart; keep it in a file if restarts become common.
 export const CALLS_PER_DAY = 4000;
@@ -61,16 +61,7 @@ let turns: Record<string, number> | null = null;
 const turnsFile = () => path.join(BETA_DIR, 'turns.json');
 const loadTurns = () => { if (!turns) try { turns = JSON.parse(readFileSync(turnsFile(), 'utf8')) as Record<string, number>; } catch { turns = {}; } return turns; };
 export const turnsUsed = (pid: string) => loadTurns()[pid] || 0;
-// And DAILY_TURNS a day (user 2026-11-20), on disk too: { day, counts by pid }.
-export const DAILY_TURNS = 200;
-let daily: { day: string; counts: Record<string, number> } | null = null;
-const dailyFile = () => path.join(BETA_DIR, 'today.json');
-const loadDaily = () => {
-  if (!daily) try { daily = JSON.parse(readFileSync(dailyFile(), 'utf8')); } catch { daily = { day: '', counts: {} }; }
-  if (daily!.day !== kstDay()) daily = { day: kstDay(), counts: {} };
-  return daily!;
-};
-export const turnsToday = (pid: string) => loadDaily().counts[pid] || 0;
+// No daily cap: one count of turns in all (user 2026-11-30; two counters on screen read as odd).
 // A call the game makes on its own after a turn (choices drawn again, a small roll's scene) is not the player's turn: 이현욱
 // lost 69 of 200 turns to them (2026-11-20). The flag comes from the page, so only FREE_CALLS follow each counted turn free.
 export const FREE_CALLS = 3;
@@ -86,9 +77,8 @@ export function turnBlock(req: Request, count = true, followUp = false, stage: '
   if (!isPublic(req)) return undefined;
   const acct = accountOf(req);
   if (!acct) return LOGIN_REPLY;
-  const turns = loadTurns(), today = loadDaily(), pid = acct.pid, n = turns[pid] || 0, d = today.counts[pid] || 0;
+  const turns = loadTurns(), pid = acct.pid, n = turns[pid] || 0;
   if (n >= acct.limit) return TURNS_REPLY;
-  if (d >= DAILY_TURNS) return TODAY_REPLY;
   if (stage === 'fill' && fillCredit.delete(pid)) return undefined;
   const last = lastTurn.get(pid), retry = count && stage === 'write' && !followUp && !!action && last?.action === action && !last.retried;
   if (retry) { last!.retried = true; fillCredit.add(pid); return undefined; }
@@ -97,12 +87,11 @@ export function turnBlock(req: Request, count = true, followUp = false, stage: '
   if (free) freeLeft.set(pid, freeLeft.get(pid)! - 1);
   else if (count) {
     if (!followUp) { freeLeft.set(pid, FREE_CALLS); lastTurn.set(pid, { action, retried: false }); }
-    turns[pid] = n + 1; today.counts[pid] = d + 1;
-    mkdirSync(BETA_DIR, { recursive: true }); writeWhole(turnsFile(), JSON.stringify(turns)); writeWhole(dailyFile(), JSON.stringify(today));
+    turns[pid] = n + 1;
+    mkdirSync(BETA_DIR, { recursive: true }); writeWhole(turnsFile(), JSON.stringify(turns));
   }
   return undefined;
 }
 export const TURNS_REPLY = { error: `베타 체험 턴을 모두 사용했습니다. 참여해 주셔서 감사합니다! 오른쪽 위 '의견 보내기'로 소감을 남겨 주세요.` };
 export const LOGIN_REPLY = { error: '로그인한 뒤에 플레이할 수 있습니다.' };
 export const LIMIT_REPLY = { error: '오늘 베타 전체 이용량이 모두 찼습니다. 내일 다시 이어서 해 주세요.' };
-export const TODAY_REPLY = { error: `오늘 플레이할 수 있는 ${DAILY_TURNS}턴을 모두 사용했습니다. 내일 0시에 다시 채워집니다.`, today: true };

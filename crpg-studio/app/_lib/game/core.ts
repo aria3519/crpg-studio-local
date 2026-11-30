@@ -641,7 +641,15 @@ export const foughtBeat = (g: Game, s: Session, foe: string) => {
 // Left to the writer, the options came back reworded and the pick never counted.
 export const pendingChoice = (g: Game, s: Session): string[] => { const { beat } = beatNow(g, s); return beat?.do === 'choose' ? beat.options : []; };
 // Those options first, word for word, wherever the next choices are set (a scene, the end of a talk); the scene's own fill the rest.
-export const withDecision = (g: Game, s: Session): Session => { const decide = !s.mode ? pendingChoice(g, s) : []; return decide.length ? { ...s, suggestedActions: [...decide, ...(s.suggestedActions || []).filter(c => !decide.some(o => alikeQuest(o, c)))].slice(0, 3) } : s; }; // 3: what the play screen shows
+// An option takes over the scene's like choice and what it read of it (where it goes, who it meets): "장부를 오틸리에에게
+// 돌려준다" stood in for "상인 주거지로 가서 …", lost the move and was picked four times at the dock (5th test 2026-11-30).
+export const withDecision = (g: Game, s: Session): Session => {
+  const decide = !s.mode ? pendingChoice(g, s) : [];
+  if (!decide.length) return s;
+  const own = s.suggestedActions || [], like = (o: string) => own.find(c => alikeQuest(o, c));
+  const carry = (m?: Record<string, string>) => { if (!m) return m; const out = { ...m }; for (const o of decide) { const c = like(o); if (c && m[c] && !out[o]) out[o] = m[c]; } return out; };
+  return { ...s, suggestedActions: [...decide, ...own.filter(c => !decide.some(o => alikeQuest(o, c)))].slice(0, 3), choiceDest: carry(s.choiceDest), choiceTalk: carry(s.choiceTalk), choiceFight: carry(s.choiceFight) }; // 3: what the play screen shows
+};
 // The story's fight the hero stands at: the current goal's 'defeat' beat, or, while the goal waits only on a decision (or is
 // done), the next step's opening fight. The game sets it on the hero; the writer never brought 회색 탑's 광신도 and looped the
 // rescue for 25 turns instead (2026-11-19).

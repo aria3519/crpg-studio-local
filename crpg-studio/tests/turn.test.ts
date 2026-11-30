@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { applyReply, type TurnContext } from '../app/_lib/game/turn';
-import { registerFor, type Register, NPC_LOOKS, withRealm, withSettled, beatBrief, renamePlaces, duelBeat, metNames, foundHere, routeFor, placeHeading, bestGear, growStats, heroFits, relationOf, unnamedScene, spendStat, growthFields, playerPower, fightOdds, foeCombat, gmGoal, goalHere, stepBeat, stepToCheck, storyStatus, withoutUnmetNames, focusAfter, goalsFinished, preparedGoal, guideOf, ownStoryOpen, heldGoal, personalStories, withNextMain, joinTemp, playerActs, dismissTemps, maxHpOf, refitHp, storyFoes, writerFoes, storyProgress, withStory, finalBoss, finaleQuest, bossPlace, foeLevel, defaultMapGenre, npcWhereabouts, goalPath, storyCastFull, storyNpcsAfter, mapRoute, reachablePins, asideClue, questWeight, applyQuests, questsOf, checkDc, impactOf, fightEdge, pendingChoice, storyFight, storyEnds, sellJunk, junkOf, rollOutcome, type Game, type Session, chaptersOpen, promptUpToAct, regionQuestsOf, regionOpen, bossOpen, storyPointsOf, alikeQuest, gritOf, maxManaOf, autoBattleStep, finisherOf, defeatCost, passedBy, joinChance, withXp, foughtBeat } from '../app/_lib/game/core';
+import { registerFor, type Register, NPC_LOOKS, withRealm, withSettled, beatBrief, renamePlaces, duelBeat, metNames, foundHere, routeFor, placeHeading, bestGear, growStats, heroFits, relationOf, unnamedScene, spendStat, growthFields, playerPower, fightOdds, foeCombat, gmGoal, goalHere, stepBeat, stepToCheck, storyStatus, withoutUnmetNames, focusAfter, goalsFinished, preparedGoal, guideOf, ownStoryOpen, heldGoal, personalStories, withNextMain, joinTemp, playerActs, dismissTemps, maxHpOf, refitHp, storyFoes, writerFoes, storyProgress, withStory, finalBoss, finaleQuest, bossPlace, foeLevel, defaultMapGenre, npcWhereabouts, goalPath, storyCastFull, storyNpcsAfter, mapRoute, reachablePins, asideClue, questWeight, applyQuests, questsOf, checkDc, impactOf, fightEdge, pendingChoice, withDecision, storyFight, storyEnds, sellJunk, junkOf, rollOutcome, type Game, type Session, chaptersOpen, promptUpToAct, regionQuestsOf, regionOpen, bossOpen, storyPointsOf, alikeQuest, gritOf, maxManaOf, autoBattleStep, finisherOf, defeatCost, passedBy, joinChance, withXp, foughtBeat } from '../app/_lib/game/core';
 import { knownName } from '../app/api/gm/_lib/speech';
 import { takeSettled } from '../app/api/gm/_lib/parse';
 import { alignEngineRules, DEATH_RULE } from '../app/_lib/engine-rules';
@@ -710,19 +710,17 @@ test('the public beta has one daily AI budget for everyone once signed in; local
   assert.ok(aiAllowed(req()), 'local');
 });
 
-test('each signed-in beta player gets 500 turns in all and 200 a day, remembered on disk, and seats are the accounts (200)', async () => {
+test('each signed-in beta player gets 500 turns in all and no daily cap, remembered on disk, and seats are the accounts (200)', async () => {
   const dir = process.env.BETA_DATA_DIR!;
-  const { turnBlock, DAILY_TURNS, TODAY_REPLY, TURNS_REPLY, LOGIN_REPLY, FREE_CALLS } = await import('../app/_lib/beta');
+  const { turnBlock, TURNS_REPLY, LOGIN_REPLY, FREE_CALLS } = await import('../app/_lib/beta');
   const { signInWith, MAX_ACCOUNTS, DEFAULT_TURNS, listAccounts, updateAccount } = await import('../app/_lib/beta-accounts');
   const req = (token = '') => new Request('http://x/api/gm', { headers: { 'cf-connecting-ip': '5.5.5.5', cookie: `crpg-session=${token}` } });
   assert.equal(turnBlock(req()), LOGIN_REPLY, 'a visitor not signed in plays no turn');
   const a = signInWith('kakao', '100', '가', 'aaaaaaaaaaaa') as { token: string; pid: string };
   assert.equal(a.pid, 'aaaaaaaaaaaa', 'the save made before signing in carries over');
   assert.equal(DEFAULT_TURNS, 500);
-  for (let i = 0; i < DAILY_TURNS; i++) assert.equal(turnBlock(req(a.token)), undefined);
-  assert.equal(turnBlock(req(a.token), false), TODAY_REPLY, 'today used up: 200');
-  assert.equal(JSON.parse(readFileSync(path.join(dir, 'today.json'), 'utf8')).counts.aaaaaaaaaaaa, DAILY_TURNS, 'today kept on disk');
-  assert.equal(JSON.parse(readFileSync(path.join(dir, 'turns.json'), 'utf8')).aaaaaaaaaaaa, DAILY_TURNS);
+  for (let i = 0; i < 250; i++) assert.equal(turnBlock(req(a.token)), undefined, 'no daily cap: past the old 200');
+  assert.equal(JSON.parse(readFileSync(path.join(dir, 'turns.json'), 'utf8')).aaaaaaaaaaaa, 250, 'turns kept on disk');
   assert.equal((signInWith('kakao', '100', '가', 'zzzzzzzzzzzz') as { pid: string }).pid, a.pid, 'the same account on the next sign-in, from another browser');
   const b = signInWith('kakao', '200', '나', '') as { token: string, pid: string };
   assert.equal(turnBlock(req(b.token)), undefined, 'another player has their own day');
@@ -846,6 +844,13 @@ test('playtest 1119: a decision is offered word for word, and the story\'s fight
   const r = replay(dec).session, options = pendingChoice(g, r);
   assert.equal(options.length, 2, 'the reworded pick did not decide');
   assert.ok(options.every(o => (r.suggestedActions || []).includes(o)), 'the game offers the options themselves');
+  // The scene's own wording of an option carried where it goes and who it meets; the option takes them over (오틸리에, 2026-11-30).
+  const own = `상인 주거지로 가서 ${options[0]}.`;
+  const carried = withDecision(g, { ...r, suggestedActions: [own, '숲을 살핀다'], choiceDest: { [own]: '상인 주거지' }, choiceTalk: { [own]: '오틸리에 마른' } });
+  assert.ok(!(carried.suggestedActions || []).includes(own), 'the like choice gives way to the option');
+  assert.equal(carried.choiceDest?.[options[0]], '상인 주거지', 'the option goes where the like choice went');
+  assert.equal(carried.choiceTalk?.[options[0]], '오틸리에 마른', 'and meets whom it met');
+  assert.equal(carried.choiceDest?.[options[1]], undefined, 'an option with no like choice stays where the hero is');
   // Picking it counts when the bookkeeper reads the scene as that decision (stepDone), not by the option's words (user 2026-11-26).
   const picked = applyReply(g, structuredClone(r), { text: '【그림우드 · 낮】 당신이 결정을 내립니다.', choices: ['숲을 나선다'], stepDone: true }, options[1]).session;
   assert.deepEqual(pendingChoice(g, picked), []);

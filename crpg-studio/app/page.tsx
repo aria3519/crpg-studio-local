@@ -120,18 +120,17 @@ function FinalBossIntro({ name, art, level, desc }: { name: string; art?: string
     <i className="bossFlash"/>
   </div>;
 }
-// Today's turns used up (public beta): mobile-game style energy popup, counting down to the refill at 00:00 KST.
-function EnergyEmpty({ total, refillAt, onClose }: { total: number; refillAt: number; onClose: () => void }) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
-  const left = Math.max(0, refillAt - now), hms = [3600e3, 60e3, 1e3].map((u, i) => String(Math.floor(left / u) % (i ? 60 : 100)).padStart(2, '0')).join(':');
-  return <div className="energyGate" role="dialog" aria-modal="true" aria-labelledby="energyTitle"><div className="energyCard">
-    <div className="energyIcon"><Zap size={40}/></div>
-    <h2 id="energyTitle">오늘의 에너지를 모두 썼어요</h2>
-    <p>하루 {total}턴을 다 플레이했어요. 진행은 자동으로 저장돼 있으니 내일 이어서 모험하세요!</p>
-    <div className="energyBar" aria-hidden="true">{Array.from({ length: 10 }, (_, i) => <i key={i}/>)}</div>
-    <div className="energyTimer"><small>다시 충전까지</small><b>{left ? hms : '곧 충전'}</b></div>
-    <button type="button" className="energyOk" onClick={onClose}>확인</button>
+// All the beta's turns played (public beta): mobile-game style finish popup, pointing to the feedback form.
+function TurnsOut({ total, onFeedback, onClose }: { total: number; onFeedback: () => void; onClose: () => void }) {
+  return <div className="energyGate" role="dialog" aria-modal="true" aria-labelledby="turnsOutTitle"><div className="energyCard">
+    <div className="energyRays" aria-hidden="true"/>
+    <div className="energyIcon gold"><Trophy size={42}/></div>
+    <small className="energyKicker">BETA COMPLETE</small>
+    <h2 id="turnsOutTitle">모험 턴을 모두 썼어요!</h2>
+    <p>베타에서 준비한 {total}턴을 끝까지 플레이해 주셨어요. 진행은 계정에 저장돼 있어요. 함께해 주셔서 정말 감사합니다!</p>
+    <div className="energyStat"><Sparkles size={16}/><span>플레이한 턴</span><b>{total.toLocaleString('ko-KR')}</b></div>
+    <button type="button" className="energyOk" onClick={onFeedback}><MessageCircle size={18}/> 소감 남기기</button>
+    <button type="button" className="energyLater" onClick={onClose}>나중에</button>
   </div></div>;
 }
 function NpcCutIn({ npc, art, onDone }: { npc: string; art?: string; onDone: () => void }) {
@@ -490,8 +489,11 @@ export default function Home() {
   // Public beta visitor (came through the tunnel): play only, own save, feedback button. See middleware.ts.
   const [publicBeta, setPublicBeta] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
-  const [betaTurns, setBetaTurns] = useState<{ left: number; total: number; full?: boolean; signedIn?: boolean; today?: number; todayTotal?: number; refillAt?: number } | null>(null);
-  const [todayClosed, setTodayClosed] = useState(false);
+  const [turnsOutClosed, setTurnsOutClosed] = useState(false);
+  // Dev only: ?turnsOut shows the turns-used-up popup to check its look without spending a beta account's turns.
+  const [turnsOutPreview, setTurnsOutPreview] = useState(false);
+  useEffect(() => { if (process.env.NODE_ENV !== 'production' && new URLSearchParams(window.location.search).has('turnsOut')) setTurnsOutPreview(true); }, []);
+  const [betaTurns, setBetaTurns] = useState<{ left: number; total: number; full?: boolean; signedIn?: boolean} | null>(null);
   // A sign-in that came back with a problem (?login=…): shown on the sign-in card.
   const [loginError, setLoginError] = useState('');
   const [tab, setTab] = useState<Tab>('prompt');
@@ -571,7 +573,7 @@ export default function Home() {
         // then persisted to IndexedDB only when the user presses the manual Save button.
         const me = await fetch('/api/beta/me', { cache: 'no-store' }).then(r => r.json()).catch(() => null);
         beta = !!me?.public;
-        if (me?.public && typeof me.pid === 'string') { setSessionOwner(me.pid); setPublicBeta(true); setBetaTurns({ left: me.turnsLeft, total: me.turnsTotal, full: me.full, signedIn: me.signedIn, today: me.todayLeft, todayTotal: me.todayTotal, refillAt: me.refillAt }); }
+        if (me?.public && typeof me.pid === 'string') { setSessionOwner(me.pid); setPublicBeta(true); setBetaTurns({ left: me.turnsLeft, total: me.turnsTotal, full: me.full, signedIn: me.signedIn }); }
         const loginMsg = new URLSearchParams(location.search).get('login');
         if (loginMsg) { setLoginError(loginMsg); history.replaceState(null, '', location.pathname); }
         const stored = await readProjectRecord<Game[]>('games');
@@ -659,7 +661,7 @@ export default function Home() {
   // Public beta: the turn count left is the server's; asked again whenever the log grows (a turn may have been spent).
   useEffect(() => {
     if (!publicBeta || busy) return;
-    void fetch('/api/beta/me?check', { cache: 'no-store' }).then(r => r.json()).then(me => { setBetaTurns({ left: me.turnsLeft, total: me.turnsTotal, full: me.full, signedIn: me.signedIn, today: me.todayLeft, todayTotal: me.todayTotal, refillAt: me.refillAt }); if (me.todayLeft === 0) setTodayClosed(false); }).catch(() => {});
+    void fetch('/api/beta/me?check', { cache: 'no-store' }).then(r => r.json()).then(me => { setBetaTurns({ left: me.turnsLeft, total: me.turnsTotal, full: me.full, signedIn: me.signedIn }); if (me.turnsLeft === 0) setTurnsOutClosed(false); }).catch(() => {});
   }, [publicBeta, busy, session.log.length]);
   // Play sessions are saved separately from the manual project save, as before.
   useEffect(() => {
@@ -1161,9 +1163,11 @@ export default function Home() {
       const talking = next.mode === 'talk';
       // The writer judges every scene and talk reply: when it fails it is asked once more, never replaced by the bookkeeper.
       if ((!next.mode || (talking && !reroll)) && !debug) {
-        let got = false;
+        let got = false, refused = '';
         for (let tries = 0; tries < 2 && !got; tries++) try {
           const w = await fetch('/api/gm', { ...gmRequest, body: JSON.stringify({ ...JSON.parse(gmRequest.body), phase: 'write' }) });
+          // Turned away by the server (turns used up, signed out, the beta's day full): its reason is shown, not a writer failure.
+          if (w.status === 401 || w.status === 429) { refused = String((await w.json().catch(() => ({}))).error || ''); break; }
           if (w.ok && w.body && (w.headers.get('Content-Type') || '').startsWith('text/plain')) {
             const rd = w.body.getReader(), dec = new TextDecoder();
             let written = '';
@@ -1171,7 +1175,7 @@ export default function Home() {
             if (written.split(/(?:^|\n)\s*-{3,}/)[0].trim().length > (talking ? 1 : 40) || reroll || (!talking && /\[(판정|대화)\s*[:：]/.test(written)) || /^\s*\[(안\s*됨|이동|전투)\s*[:：]/m.test(written)) { gmRequest = { ...gmRequest, body: JSON.stringify({ ...JSON.parse(gmRequest.body), sceneText: written }) }; got = true; }
           }
         } catch (e) { console.warn('장면 쓰기 실패', e); }
-        if (!got) throw new Error('장면 AI가 글을 쓰지 못했습니다. 다시 시도해 주세요.');
+        if (!got) throw refused ? Object.assign(new Error(refused), { fromServer: true }) : new Error('장면 AI가 글을 쓰지 못했습니다. 다시 시도해 주세요.');
       }
       const res = await fetch('/api/gm', gmRequest);
       let data = await res.json();
@@ -1941,10 +1945,9 @@ export default function Home() {
       <button className="logo" onClick={() => setView('library')}><span className="logoMark"><Dices size={22} /></span> CRPG <strong>STUDIO</strong></button>
       <nav className="mainNav"><button className={view === 'library' ? 'navActive' : ''} onClick={() => setView('library')}><FolderOpen size={17} /> {publicBeta ? '게임 목록' : '내 게임'}</button>{!publicBeta && <><button className={view === 'edit' ? 'navActive' : ''} onClick={() => setView('edit')}><BookOpen size={17} /> 제작 스튜디오</button><button className={view === 'play' ? 'navActive' : ''} onClick={() => start(game)}><Play size={17} /> 테스트 플레이</button></>}</nav>
       {view === 'play' && <div className="playHeading"><div><button className="textBack" onClick={() => { if (publicBeta) { setView('library'); return; } setView('edit'); setTab('prompt'); }}><ArrowLeft size={16} /> {publicBeta ? '게임 목록으로' : '스튜디오로 돌아가기'}</button><h1>{game.name}</h1></div><button className="btn" onClick={newGame} disabled={busy}><RotateCcw size={16} /> 새로하기</button></div>}
-      <div className="topRight">{publicBeta && betaTurns?.signedIn && (<>{betaTurns.todayTotal ? <span className={`energyPill${!betaTurns.today ? ' empty' : betaTurns.today <= 20 ? ' low' : ''}`} title={`오늘 플레이할 수 있는 턴 (하루 ${betaTurns.todayTotal}턴, 0시에 충전)`}><Zap size={15}/><b>{betaTurns.today ?? 0}</b><small>/{betaTurns.todayTotal}</small><i style={{ width: `${(betaTurns.today ?? 0) / betaTurns.todayTotal * 100}%` }}/></span> : null}<span className={`betaTurns${betaTurns.left <= 10 ? ' low' : ''}`} title="베타 체험으로 진행할 수 있는 전체 남은 턴">남은 턴 <b>{betaTurns.left}</b>/{betaTurns.total}</span></>)}{publicBeta ? <><button className="btn" onClick={() => setFeedbackOpen(true)}><MessageCircle size={16} /> 의견 보내기</button>{betaTurns?.signedIn && <button className="btn" onClick={() => { if (window.confirm('로그아웃할까요? 진행 상황은 계정에 저장되어 있어 다시 로그인하면 이어서 할 수 있습니다.')) void fetch('/api/beta/auth/logout', { method: 'POST' }).finally(() => window.location.reload()); }}>로그아웃</button>}</> : <><span className="localTag"><span className="onlineDot" /> LOCAL</span><button className="btn primary" onClick={create}><Plus size={16} /> 새 게임</button></>}</div>
+      <div className="topRight">{publicBeta && betaTurns?.signedIn && (<><span className={`betaTurns${betaTurns.left <= 10 ? ' low' : ''}`} title="베타 체험으로 진행할 수 있는 전체 남은 턴">남은 턴 <b>{betaTurns.left}</b>/{betaTurns.total}</span></>)}{publicBeta ? <><button className="btn" onClick={() => setFeedbackOpen(true)}><MessageCircle size={16} /> 의견 보내기</button>{betaTurns?.signedIn && <button className="btn" onClick={() => { if (window.confirm('로그아웃할까요? 진행 상황은 계정에 저장되어 있어 다시 로그인하면 이어서 할 수 있습니다.')) void fetch('/api/beta/auth/logout', { method: 'POST' }).finally(() => window.location.reload()); }}>로그아웃</button>}</> : <><span className="localTag"><span className="onlineDot" /> LOCAL</span><button className="btn primary" onClick={create}><Plus size={16} /> 새 게임</button></>}</div>
     </header>
     {/* Public beta: play starts once signed in (Kakao or Google); seats are the accounts. */}
-    {publicBeta && betaTurns?.signedIn && betaTurns.todayTotal && betaTurns.today === 0 && betaTurns.left > 0 && !todayClosed && <EnergyEmpty total={betaTurns.todayTotal} refillAt={betaTurns.refillAt || 0} onClose={() => setTodayClosed(true)}/>}
     {publicBeta && betaTurns && !betaTurns.signedIn && <div className="loginGate"><div className="loginCard">
       <div className="loginHero"><span className="loginMark"><Dices size={30} /></span><span className="loginEyebrow">OPEN BETA</span></div>
       <div className="loginBody">
@@ -1958,6 +1961,7 @@ export default function Home() {
     {/* Until saves/games.json arrives the list still holds the built-in placeholder (잊혀진 던전), which the beta showed as a game. */}
     {view === 'library' && !ready && <main className="libraryPage loadingPage" aria-busy="true" aria-live="polite"><section className="loadingHero"><div className="loadingRune"><span className="loadingRing" /><span className="loadingRing two" /><span className="loadingDie"><Dices size={44} /></span></div><div className="loadingEyebrow">CRPG STUDIO</div><h1>모험을 준비하는 중</h1><p className="loadingLines"><span>지도를 펼치는 중…</span><span>주사위를 굴리는 중…</span><span>인물들을 불러 모으는 중…</span><span>이야기를 엮는 중…</span></p><div className="loadingBar"><span /></div></section><div className="gameGrid">{[0, 1, 2, 3].map(i => <div className="gameCard skeletonCard" key={i} style={{ animationDelay: `${i * 0.12}s` }}><div className="gameCover" /><div className="gameInfo"><i /><i /><i /></div></div>)}</div></main>}
     {view === 'library' && ready && <main className="libraryPage"><div className="pageHeading"><div><div className="eyebrow">{publicBeta ? 'OPEN BETA' : 'YOUR GAME LIBRARY'}</div><h1>{publicBeta ? 'CRPG 베타 테스트' : '내가 만든 CRPG'}</h1><p>{publicBeta ? '게임을 골라 플레이해 보세요. 진행은 이 브라우저에 자동 저장되고, 의견은 오른쪽 위 버튼으로 보내 주세요.' : '프롬프트로 나만의 CRPG를 만들고 보드에서 플레이하세요.'}</p></div>{!publicBeta && <button className="btn primary" onClick={create}><Plus size={17} /> 새 게임 제작</button>}</div><div className="libraryToolbar"><h2>{publicBeta ? '게임' : '내 게임'} <span>{games.length}</span></h2>{!publicBeta && <><button className="btn" onClick={() => fileRef.current?.click()}><Upload size={16} /> JSON 가져오기</button><input ref={fileRef} hidden type="file" accept=".json,application/json" onChange={e => importGame(e.target.files?.[0])} /></>}</div>{publicBeta && !games.length && <p className="tip">지금 플레이할 수 있는 게임을 불러오지 못했습니다. 잠시 후 새로고침해 주세요.</p>}<div className="gameGrid">{games.map(g => <article className="gameCard" key={g.id}><div className="gameCover">{g.cover ? <img src={g.cover} alt={`${g.name} 표지`} /> : <div className="coverFallback"><Dices size={52} /><span>YOUR ADVENTURE AWAITS</span></div>}<span className="coverChip">CRPG · {g.playMode === 'multi' ? `${g.minPlayers || 2}~${g.maxPlayers || 4}인` : '싱글'}</span></div><div className="gameInfo"><h3>{g.name}</h3><p>{g.description || '게임 소개가 없습니다.'}</p><div className="gameActions"><button className="btn primary" onClick={() => start(g)}><Play size={15} /> 플레이</button>{!publicBeta && <><button className="btn" onClick={() => { setSelected(g.id); setTab('prompt'); setView('edit'); }}><Settings2 size={15} /> 편집</button><button className="iconButton" title="JSON 다운로드" onClick={() => exportGame(g)}><Download size={17} /></button><button className="iconButton dangerIcon" title="삭제" onClick={() => remove(g)}><Trash2 size={17} /></button><label className="betaToggle" title="끄면 베타 테스트 게임 목록에서 숨깁니다"><input type="checkbox" checked={!g.betaHidden} onChange={() => toggleBeta(g)} /> 베타 공개</label></>}</div></div></article>)}{!publicBeta && <button className="createCard" onClick={create}><span className="createIcon"><Plus size={28} /></span><strong>새 게임 만들기</strong><small>나만의 세계를 만들어 보세요</small></button>}</div></main>}
+    {(turnsOutPreview || publicBeta && betaTurns?.signedIn && betaTurns.total > 0 && betaTurns.left === 0) && !turnsOutClosed && <TurnsOut total={betaTurns?.total || 500} onFeedback={() => { setTurnsOutClosed(true); setFeedbackOpen(true); }} onClose={() => setTurnsOutClosed(true)}/>}
     {feedbackOpen && <FeedbackDialog gameId={view === 'play' ? game.id : ''} snapshot={view === 'play' ? { level: session.level || 1, goal: currentGoalOf(session), log: session.log.slice(-15) } : undefined} onClose={() => setFeedbackOpen(false)} />}
 
     {view === 'edit' && !publicBeta && <main className="studioPage"><div className="studioHeading"><button className="backButton" onClick={() => setView('library')}><ArrowLeft size={18} /></button><div><h1>게임 제작</h1><p>변경사항은 저장 버튼을 눌러야 보관됩니다.</p></div><div className="studioActions"><span className="saved">{hasUnsavedChanges ? "저장되지 않은 변경사항" : saveStatus === "saved" ? "저장 완료" : "변경사항 없음"}</span><button className="btn primary" type="button" onClick={()=>void saveGames()} disabled={!ready || saving || !hasUnsavedChanges}><Check size={16} /> {saving ? "저장 중..." : "저장"}</button><button className="btn" onClick={() => exportGame(game)}><Download size={16} /> JSON 백업</button><button className="btn dark" onClick={() => start(game)}><Play size={16} /> 테스트 플레이</button></div></div><div className="studioTabs">{tabs.filter(t => t.id === 'prompt' || ((t.id === 'settings' || t.id === 'map') && game.promptDone) || (t.id === 'register' && game.settingsDone)).map(t => <button key={t.id} className={tab === t.id ? 'tabActive' : ''} onClick={() => setTab(t.id)}>{t.label}</button>)}</div><div className="studioColumns"><section className="editPanel"><div className="sectionHeading"><h2>{tabs[currentTab].label}</h2><p>{tab === 'prompt' ? '게임 유형부터 선택해 프롬프트를 완성하세요. 맵과 NPC 이미지는 자동으로 준비됩니다.' : tab === 'map' ? '맵에 장소·건물을 배치하고 각 위치의 이벤트를 설정하세요.' : tab === 'assets' ? '프롬프트의 NPC를 불러와 통일된 화풍으로 이미지를 만들거나 직접 업로드하세요.' : tab === 'settings' ? '게임 프로필과 게임 화면·캐릭터 정보를 구성하세요.' : '보드게임 유형, 플레이 방식, 예상 시간과 해시태그를 설정하세요.'}</p></div>{tab === 'prompt' && <div className="fields"><PromptBuilder game={game} update={update} busy={draftBusy} setBusy={setDraftBusy} error={draftError} setError={setDraftError} onMap={completePrompt}/><div className="tip">프롬프트는 AI GM에게 전달됩니다. 위치 이동은 맵 핀으로 처리하고 D20은 별도 코드로 처리되며, 프롬프트에 적은 모든 규칙이 자동 구현되는 것은 아닙니다.</div></div>}
