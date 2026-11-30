@@ -858,6 +858,11 @@ test('playtest 1119: a decision is offered word for word, and the story\'s fight
   assert.equal(quiet.threat, undefined, 'the game sets no fight of its own');
   const hit = applyReply(g, structuredClone(tower.session), { text: '【회색 탑 폐허 · 밤】 광신도들이 덤벼든다.', choices: [], ambush: '심연의 사도 광신도' }, '주위를 살핀다').session;
   assert.equal(hit.threat?.npc, '심연의 사도 광신도', 'the fight the bookkeeper read');
+  // Right after a fight too (권민재 2026-11-30: the scene after the 머맨 wrote the 바다뱀 attacking, no fight came, no choices).
+  const after = (foe: string) => applyReply(g, structuredClone(tower.session), { text: '【회색 탑 폐허 · 밤】 쓰러진 적 너머에서 덤벼든다.', choices: [], ambush: foe }, '전투 결과: 5합의 공방 끝에 해골 병사를 쓰러뜨려 전투에서 이겼다.').session;
+  assert.equal(after('심연의 사도 광신도').threat?.npc, '심연의 사도 광신도', 'the story foe comes right after a fight');
+  // The game no longer judges the scene AI's fight (user 2026-11-30): any foe it writes attacking is fought.
+  assert.equal(after('해골 병사').threat?.npc, '해골 병사', 'the scene AI\'s fight opens as written');
   const won = { ...tower.session, log: [...tower.session.log, '전투: 승리 — 심연의 사도 광신도를 쓰러뜨렸다'] };
   assert.ok(!goalsFinished(g, won).includes(q), 'a fight ahead does not pass the decision: the bookkeeper judges a reworded one (stepToCheck)');
   // Live test 1120: finishing the decision put an older 입단 시험 on screen, so the tower's foe never came.

@@ -73,11 +73,16 @@ export async function POST(request: Request) {
     const profiles: Profile[] = Array.isArray(state.npcProfiles) ? state.npcProfiles : [];
     // Sheets go only to NPCs that matter this turn (on stage, in the party, the talk partner) so they never crowd out recent history.
     const sheets = npcSheets(String(body.genre || ''));
+    // Who the scene is about to bring in: named by what must happen, the place's sketch or the story's next beat.
+    const upcoming = [...(Array.isArray(body.mustHappen) ? body.mustHappen : []), state.placeSeed, state.storyNext].map(x => String(x || '')).join(' ');
     for (const p of profiles) {
       const sheet = typeof p?.name === 'string' ? sheets[p.name] : undefined;
       if (!sheet) continue;
       const speech = voiceFor(sheet.speech || '', Number((p as { affection?: unknown }).affection) || 0);
       if (p.inScene || p.inParty || p.name === partner) (p as Profile & { sheet?: NpcSheet }).sheet = { ...sheet, speech };
+      // Someone about to come in gets their likes, so a deed done for them on meeting moves their goodwill (권민재 2026-11-30:
+      // the wagon handed to 오틸리에, named in 사레타's sketch but not on stage yet, left her at 0). Anyone else away gets none.
+      else if (upcoming.includes(String(p.name))) (p as Profile & { sheet?: NpcSheet }).sheet = { likes: sheet.likes, dislikes: sheet.dislikes };
       // A hand-written voice outranks one improvised earlier in the playthrough.
       if (speech) p.speechStyle = speech.slice(0, VOICE_LENGTH);
     }
@@ -87,8 +92,9 @@ export async function POST(request: Request) {
     for (const v of fixedVoices) { const p = profiles.find(x => x.name === v.name); if (p) p.speechStyle = v.style; }
     // A written person the scene is about to bring in, not met yet, speaks in their own voice from the first line (실바엘's
     // first line was 반말 from the scene, then 존댓말 from her sheet once the talk began).
-    const upcoming = [...(Array.isArray(body.mustHappen) ? body.mustHappen : []), state.placeSeed, state.storyNext].map(x => String(x || '')).join(' ');
-    state.firstVoices = Object.entries(sheets).filter(([name, sh]) => sh.speech && upcoming.includes(name) && !profiles.some(p => p.name === name)).slice(0, 3).map(([name, sh]) => ({ name, speechStyle: voiceFor(sh.speech || '', 0).slice(0, VOICE_LENGTH) }));
+    // Their likes too: a deed done for them in the scene that first brings them in moves their goodwill (권민재 2026-11-30:
+    // the wagon handed to 오틸리에 on first meeting, her "호위 의뢰를 손실 없이 끝냄" unseen, stayed 0).
+    state.firstVoices = Object.entries(sheets).filter(([name, sh]) => sh.speech && upcoming.includes(name) && !profiles.some(p => p.name === name)).slice(0, 3).map(([name, sh]) => ({ name, speechStyle: voiceFor(sh.speech || '', 0).slice(0, VOICE_LENGTH), ...(sh.likes ? { likes: sh.likes } : {}), ...(sh.dislikes ? { dislikes: sh.dislikes } : {}) }));
     // Scenes are written in two steps: phase 'write' streams Terra's prose to the player; then this route is called again with
     // that prose as sceneText, and the routine model only fills in the game's fields (measured 2026-11-10: Luna wrote 120~160자
     // of a dice request in 6~7s; Terra wrote 400~600자 of story, first words after 1.7~3s).
@@ -191,10 +197,12 @@ export async function POST(request: Request) {
     // Only the numbered lines of a redraw count: a stray tag ([대화:], [판정:]) must not turn it into a scene.
     // A fight's narration is the bookkeeper's words only: what the fight pays is the game's (finishBattle) and the writer's after it.
     if (mode === 'combat') Object.assign(data, { goldMoves: null, goldDelta: 0, addItems: [], removeItems: itemUse ? data.removeItems : [], reputationDelta: 0, xpGain: '', trained: [], addQuests: [], completedQuests: [], failedQuests: [], relationshipUpdates: [], presentNpcs: null });
-    const talkWritten = readWritten({ prewritten: redrawn ? '---\n' + prewritten.split('\n').filter(l => /^\s*\d\s*[.)]/.test(l)).join('\n') : prewritten, mode, partner, data, state, body });
+    const talkWritten = readWritten({ prewritten: redrawn ? '---\n' + prewritten.split('\n').filter(l => /^\s*(\d\s*[.)]|\[전투\s*[:：])/.test(l)).join('\n') : prewritten, mode, partner, data, state, body });
     const { addQuests, ambush, check, choices, completedQuests, enemy, failedQuests, gesture, goes, talks, fights, goldDelta, howKnown, imageKey, line, moveToPinId, nextAction, npcPowers, npcVoices, parts, playerLine, presentNpcs, relationshipUpdates, reputationDelta, talkLeft, trained, xpGain } = checkReply({ state, data, body, mode, fixedVoices, sheets, partner, profiles, itemUse, talkWritten, holdTalk, lastReply, playerLeaves, talkTurns, history });
-    // A redraw only swaps the choices: the reading of each (goes, talks, fights) is all the play screen takes from it.
-    if (redrawn) return NextResponse.json({ choices, ...(goes ? { goes } : {}), ...(talks ? { talks } : {}), ...(fights ? { fights } : {}) });
+    // A redraw only swaps the choices: the reading of each (goes, talks, fights) is all the play screen takes from it. One
+    // answered with a fight (the scene stopped as a foe charged) opens it: dropped, the play was left with no choices (권민재
+    // 2026-11-30, 바다뱀).
+    if (redrawn) return NextResponse.json({ ...(data.fightNow && !choices.length ? { fightNow: data.fightNow } : {}), choices, ...(goes ? { goes } : {}), ...(talks ? { talks } : {}), ...(fights ? { fights } : {}) });
     if (tagOnly) return NextResponse.json({ ...(data.refused ? { refused: data.refused } : {}), ...(data.moveTo ? { moveTo: data.moveTo, meet: data.meet || '' } : {}), ...(data.fightNow ? { fightNow: data.fightNow } : {}), choices: [] });
     return NextResponse.json({ majorScene, ...(settled.length ? { settled } : {}), ...(goes ? { goes } : {}), ...(talks ? { talks } : {}), ...(fights ? { fights } : {}), ...(prewritten && data.stepDone === true ? { stepDone: true } : {}), nextAction, joins: mode === 'talk' && !!nextAction && data.joins === true, task: mode === 'talk' && !!nextAction && typeof data.task === 'string' ? data.task : '', afterChoices: Array.isArray(data.afterChoices) ? data.afterChoices : [], talkTo: !mode && !check && typeof data.talkTo === 'string' ? data.talkTo : '', setLevel: body.debug === true && Number.isInteger(data.setLevel) ? Math.max(1, Math.min(100, data.setLevel)) : 0, enemy, npcPowers, trained: check ? [] : trained, ambush: check ? '' : ambush, xpGain: check ? '' : xpGain, gesture, howKnown, line, parts, playerLine, npcVoices, ...(mode === 'talk' && data.heroRegister ? { heroRegister: data.heroRegister } : {}), endTalk: mode === 'talk' && (data.endTalk === true || talkLeft || decided), talkLeft, reputationDelta: check ? 0 : reputationDelta, goldDelta: check ? 0 : goldDelta, addQuests:check?[]:addQuests,completedQuests:check?[]:completedQuests,failedQuests:check?[]:failedQuests,relationshipUpdates: check ? [] : relationshipUpdates, choices: check ? [] : choices, presentNpcs: check ? null : presentNpcs, check, moveToPinId: check ? '' : moveToPinId, imageKey, text: String(data.text || '').slice(0, 6000), hpDelta: check ? 0 : Number.isFinite(data.hpDelta) ? Math.trunc(data.hpDelta) : 0,
       addItems: !check && Array.isArray(data.addItems) ? data.addItems.slice(0, 5) : [], removeItems: !check && Array.isArray(data.removeItems) ? data.removeItems.slice(0, 5) : [],

@@ -216,7 +216,8 @@
  },
  "hand-written: a monster named in town brings no ambush": {
   "newLog": [
-   "GM: 【모험가 길드 레븐홀트 지부 · 아침】\n\n멀리서 늑대 울음이 들린다."
+   "GM: 【모험가 길드 레븐홀트 지부 · 아침】\n\n멀리서 늑대 울음이 들린다.",
+   "시스템: 습격! 굶주린 늑대 무리가 앞을 막아섭니다."
   ],
   "hp": 100,
   "gold": 0,
@@ -229,7 +230,12 @@
    "하급 치유 물약",
    "잿빛 갈매기 인장 반지"
   ],
-  "threat": null,
+  "threat": {
+   "npc": "굶주린 늑대 무리",
+   "monster": true,
+   "level": 3,
+   "told": true
+  },
   "people": [],
   "sceneNpcs": [],
   "choices": [
@@ -240,7 +246,7 @@
   "repBurst": null,
   "questClear": null,
   "levelBurst": null,
-  "major": false
+  "major": true
  },
  "hand-written: the scene stops where a talk begins (encounter panel, purpose kept)": {
   "newLog": [
@@ -304,7 +310,7 @@
  "recorded: Lv.2 improvised goal meets the act-1 boss 다이어울프 우두머리": {
   "newLog": [
    "GM: 【그림우드 · 낮】\n\n넬이 바위 옆에서 활시위를 당깁니다. 당신은 마른 가지를 밟으며 틈으로 정면 진입합니다. 발밑에서 가지가 요란하게 부러집니다.\n\n바위 안쪽은 몸을 겨우 돌릴 만큼 좁습니다. 희끗한 털이 바닥에 깔려 있고, 그 위에 짐승의 뼈가 흩어져 있습니다. 낮은 숨소리가 뚝 끊깁니다.\n\n어둠 속에서 커다란 머리가 들립니다. 말만 한 몸집의 다이어울프 우두머리입니다. 주둥이 아래로 긴 이빨이 드러납니다.\n\n넬이 틈 앞에서 화살을 겨눕니다. 다이어울프 우두머리가 바닥을 박차고 당신에게 덤벼듭니다.",
-   "시스템: 습격! 굶주린 늑대 무리가 앞을 막아섭니다."
+   "시스템: 습격! 다이어울프 우두머리가 앞을 막아섭니다."
   ],
   "hp": 103,
   "gold": 15,
@@ -323,9 +329,10 @@
   "level": 2,
   "xp": 64,
   "threat": {
-   "npc": "굶주린 늑대 무리",
+   "npc": "다이어울프 우두머리",
    "monster": true,
-   "level": 3
+   "level": 2,
+   "told": true
   },
   "people": [
    "에드리아 하르트 지인 5",

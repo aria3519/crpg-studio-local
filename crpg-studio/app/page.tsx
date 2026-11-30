@@ -1204,7 +1204,8 @@ export default function Home() {
         if (next.mode === 'talk' && next.talkNpc && (person || beast)) void rememberTalk(next, next.talkNpc);
         if (person || beast) chained.current = true;
         if (person) { await startFight(foe, opened); chained.current = false; return; }
-        if (beast) { await startMonsterFight(beast, opened); chained.current = false; return; }
+        // From a redraw the scene already showed it charging: the fight starts at once (told).
+        if (beast) { await startMonsterFight(beast, opened, '', undefined, reroll); chained.current = false; return; }
       }
       // A tag that leads nowhere the game has (no such place on the map, no such foe here): the action is taken back as it was.
       if ((data.moveTo || data.fightNow) && !String(data.text || data.line || '').trim()) {
@@ -2192,7 +2193,7 @@ export default function Home() {
             const foe = t.monster ? findFoe(defaultMapGenre(game), t.npc) : undefined, level = t.level ?? (foe ? foeLevel(game, session, foe) : npcLevel(session, t.npc) || 3);
             // A monster's fight is built from its tier and level (startCombat), so its 전투력 is exact; a person's numbers come from the GM.
             const odds = foe ? fightOdds(game, session, foeCombat(t, foe.power, level, !!foe.boss)) : undefined;
-            return <figcaption>{t.npc} Lv.{level}{odds && <><em className={`threatOdds odds${odds.winRate >= 0.75 ? 'Good' : odds.winRate >= 0.4 ? 'Risky' : 'Bad'}`}>{odds.label} · 승률 {Math.round(odds.winRate * 100)}%</em><small className="threatPower">전투력 나 {formatPower(odds.mine)} · 적 {formatPower(odds.power)}</small></>}</figcaption>;
+            return <figcaption>{t.npc} Lv.{level}{odds && <><em className={`threatOdds odds${odds.winRate >= 0.75 ? 'Good' : odds.winRate >= 0.4 ? 'Risky' : 'Bad'}`}>{odds.label} · 승률 {Math.round(odds.winRate * 100)}%</em><small className="threatPower">전투력 {formatPower(odds.power)}</small></>}</figcaption>;
           })()}
         </figure>;
       })()}

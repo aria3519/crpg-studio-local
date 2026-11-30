@@ -85,7 +85,6 @@ export function applyReply(game: Game, current: Session, data: any, message: str
     const activeImageKey = typeof data.imageKey === 'string' && ((game.npcPortraits||[]).some(n=>!!n.image&&`${n.name}::기본`===data.imageKey)||(game.imageCells||[]).some(cell=>{const row=(game.imageRows||[]).find(r=>r.id===cell.rowId);const col=(game.imageColumns||[]).find(c=>c.id===cell.columnId);return row&&col&&`${row.name}::${col.name}`===data.imageKey;})) ? data.imageKey : undefined;
     const suggestedActions = Array.isArray(data.choices) ? data.choices.filter((v: unknown): v is string => typeof v === 'string' && v.trim().length > 0).map((v: string) => v.trim().slice(0, 140)).slice(0, 4) : [];
     const relationships = [...(current.relationships || [])];
-    const because: Record<string, string> = {};
     if (Array.isArray(data.relationshipUpdates)) {
       for (const raw of data.relationshipUpdates.slice(0, 12)) {
         if (!raw || typeof raw.name !== 'string' || isFoeName(defaultMapGenre(game), raw.name)) continue;
@@ -104,7 +103,6 @@ export function applyReply(game: Game, current: Session, data: any, message: str
         const change0 = typeof raw.affectionChange === 'number' && Number.isFinite(raw.affectionChange) ? raw.affectionChange : 0;
         // Whether a deed moves them again is the writer's: the log line names why goodwill last rose (affectionNotes).
         const change = change0;
-        if (change && typeof raw.because === 'string' && raw.because.trim()) because[name] = raw.because.trim().slice(0, 40);
         // How much a scene moves goodwill is the game's: the bookkeeper says which way (AFFECTION_UNIT a scene).
         const affection = !previous ? (proposed === undefined ? clampAffection(Math.sign(change) * AFFECTION_UNIT) : debug ? proposed : clampAffection(Math.max(-40, Math.min(FIRST_LIKE_MAX, proposed)))) : debug && proposed !== undefined ? proposed : clampAffection(previous.affection + Math.sign(change) * AFFECTION_UNIT);
         const person = { id: previous?.id || makeId(), name: previous?.name || name, relation, affection };
@@ -165,7 +163,7 @@ export function applyReply(game: Game, current: Session, data: any, message: str
     // Every affection change is spelled out, so the player sees what their choices did.
     // A first meeting's impression too: the relationship tab showed goodwill the log never mentioned (2026-11-19 playtest).
     if (rollPay?.person) pay(rollPay.person.name, rollPay.person.by);
-    const affectionNotes = relationships.flatMap(p => { const before = (current.relationships || []).find(r => r.id === p.id); const diff = before ? p.affection - before.affection : p.affection; return diff ? [`${p.name} ${before ? '호감도' : '첫인상'} ${diff > 0 ? '+' : ''}${diff} (${attitudeTier(p.affection).label})${because[p.name] ? ` — ${because[p.name]}` : ''}`] : []; });
+    const affectionNotes = relationships.flatMap(p => { const before = (current.relationships || []).find(r => r.id === p.id); const diff = before ? p.affection - before.affection : p.affection; return diff ? [`${p.name} ${before ? '호감도' : '첫인상'} ${diff > 0 ? '+' : ''}${diff} (${attitudeTier(p.affection).label})`] : []; });
     if (affectionNotes.length) fx.notice = affectionNotes.join(' · ');
     const reputation = clampReputation((current.reputation || 0) + repDelta);
     // Quests pay a fixed purse; the GM reports only what the scene itself moved (a trade, a bribe, loot). Never below 0.
@@ -296,17 +294,11 @@ export function applyReply(game: Game, current: Session, data: any, message: str
       if (met) return { ...fx, settled, major: true, session: { ...grown.session, threat: met, log: [...grown.session.log, `시스템: 습격! ${met.npc}${josa(met.npc, '이')} 앞을 막아섭니다.`] } };
       const genre = defaultMapGenre(game);
       // A monster the GM set on the player, or an NPC who hates the player, means a fight with no talking first.
-      // A foe no quest asked for has to be fair for the player's level (its range starting at most 4 levels above, as
-      // for roaming foes); a stronger one is swapped for a fair foe of the place. Before, a word in the narration
-      // brought a Lv.33 망령 기사 to a Lv.3 alley scene.
-      const placeNow = regionWhere(game, grown.session), lvNow = grown.session.level || 1;
-      // The story's foe comes where the bookkeeper read it attack, a town's dock too.
-      const askedFoe = !aftermath && typeof data.ambush === 'string' && (isDangerous(genre, placeNow) || data.ambush === storyFight(game, grown.session)?.foe) ? findFoe(genre, data.ambush) : undefined;
-      // The current goal's foe is fought as written; a later story step's foe is swapped like an unfair one.
-      const { now: goalFoes, later } = storyFoes(game, grown.session);
-      const asked = askedFoe;
-      const fairFoe = asked && !goalFoes.includes(asked.name) && (later.includes(asked.name) || foeLevelRange(asked.power, !!asked.boss)[0] > lvNow + 4) ? pickEncounter(genre, placeNow, lvNow, Math.random, grown.session.recentFoes, later) : asked;
-      const ambush = fairFoe || (debug ? debugFoe(game, current, message) : undefined);
+      // The scene AI's fight is the game's fight, opened as written (user 2026-11-30): the game used to drop or swap it (right
+      // after a fight, in a safe place, a foe not of this step), and a scene ending on "바다뱀이 덤벼듭니다" was left with
+      // no fight and no choices. Which foes it may bring is what it is given (writerFoes).
+      const askedFoe = typeof data.ambush === 'string' && data.ambush ? findFoe(genre, data.ambush) : undefined;
+      const ambush = askedFoe || (debug ? debugFoe(game, current, message) : undefined);
       // An NPC the player just fought or fled from keeps away for CLASH_GAP actions: the GM kept putting 핍 back in the
       // scene, so she blocked the way again every turn.
       const hostile = (grown.session.sceneNpcs || []).find(n => !(grown.session.party || []).includes(n) && playerActs(grown.session) - (grown.session.clashed?.[n] ?? -CLASH_GAP) >= CLASH_GAP && ((grown.session.relationships || []).find(r => r.name.trim() === n.trim())?.affection ?? 0) <= HOSTILE_AFFECTION);
