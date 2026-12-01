@@ -47,6 +47,11 @@ const readTags = (tail: string, data: any, seen: string[]) => {
   // Someone coming along with the hero is the writer's call too ([함께: 이름], "| 계속" for good), in a scene or mid-talk (G10).
   data.comesAlong = tagsOf(tail, '함께').map(([name = '', how = '']) => ({ name, stays: how.startsWith('계속') })).filter(x => x.name);
   data.failedQuests = tagsOf(tail, '실패').map(t => t[0]).filter(Boolean);
+  // Every open goal's state after this scene, the writer's call (G46): 끝남 and 실패 run as [끝남] and [실패] do.
+  for (const [goal = '', state = ''] of tagsOf(tail, '목표\\s*상태')) {
+    if (goal && state.startsWith('끝')) data.completedQuests.push(goal);
+    else if (goal && state.startsWith('실패')) data.failedQuests.push(goal);
+  }
   // A first meeting is the bookkeeper's record (who was met); how anyone's goodwill moved is the writer's (no first impression: a first meeting starts at 0, user 2026-11-27).
   const moved = tagsOf(tail, '호감').map(([name = '', by = '', because = '']) => ({ name, by: signed(by), because })).filter(x => x.name);
   // Whom the hero met is who the writer put in front of them (seen); the bookkeeper only words a new one's relation.

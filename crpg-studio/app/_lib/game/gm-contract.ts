@@ -6,7 +6,7 @@
 export type GmStateKey =
   | 'adjacentLocationIds' | 'adjacentLocations' | 'availableImages' | 'cast' | 'characterValues'
   | 'currentGoal' | 'currentInteractionEvent' | 'currentMapId' | 'directorNotes' | 'equipped' | 'event' | 'eventTrigger'
-  | 'flags' | 'goalCompleted' | 'goalPath' | 'gold' | 'handledNpcs' | 'hp' | 'inventory'
+  | 'flags' | 'goalCompleted' | 'goalPath' | 'goalStates' | 'storyCastFull' | 'recentFights' | 'storyPlan' | 'decision' | 'gold' | 'handledNpcs' | 'hp' | 'inventory'
   | 'items' | 'knownNpcs' | 'npcNames' | 'level' | 'localStories' | 'jobs' | 'openGoals' | 'partyJobs' | 'prices' | 'goalPaths' | 'locationDescription' | 'locationName' | 'locations' | 'mapName'
   | 'mapPin' | 'maxHp' | 'maxQuests' | 'monsters' | 'storyFoes' | 'metPeople' | 'jobsLater' | 'npcProfiles' | 'comingBack' | 'party' | 'partyLevels' | 'placeSeed' | 'quests'
   | 'recentFoes' | 'relationships' | 'reputation' | 'reputationRank' | 'roll' | 'sceneNpcs'

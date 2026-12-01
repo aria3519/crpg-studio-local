@@ -1,7 +1,7 @@
 // One turn's GM reply applied to the session: HP, items, people, goals, rewards, the log, and whatever the scene sets
 // on the player next (a monster, a hostile NPC). Pure: no React, no network. The play screen applies the result and
 // shows the effects; tests replay recorded replies through it (tests/turn.test.ts).
-import { asYou, registerFor, REGISTERS, type Register, withSettled, beatNamed,  talkStartIndex, metNames, NPC_LOOKS, relationOf, heroFits, wasTold, wearNew, rollOutcome, timeOfDay,  gritOf, goalPath, preparedGoal, currentGoalOf, alikeQuest, sameQuest, PARTY_LIMIT, npcLevel, joinTemp, FIRST_LIKE_MAX, dismissTemps, storyFoes, foeLevel, withStory, storyProgress, storyPointsOf, finalBoss, weightOf, questStakes, questWeight, MapPin, cityPlaces, cityOfPlace, defaultMapGenre, defaultCharacterConfig, Game, DiceResult, Session, TALK_LIMIT, talkTurns, questsOf, QUEST_REPUTATION, startGold, applyQuests, clampAffection, attitudeTier, REPUTATION_STEP, clampReputation, reputationRank, formatReputation, knownNpcNames, makeId, AFTERMATH, reachablePins, d, startCombat, debugFoe, HOSTILE_AFFECTION, CLASH_GAP, maxManaOf, maxHpOf, growthFields, growStats, withXp, storyEnds, TALK_ACCEPT, rewardBase, regionWhere, playerActs, HP_REGEN_TURN, QuestClear, battleIntro, josa, talkEntries, withPlayerLine, QUEST_GOLD, AFFECTION_STEP, AFFECTION_UNIT, AFFECTION_GAIN, MANA_REGEN_TURN, train } from './core';
+import { asYou, registerFor, REGISTERS, type Register, withSettled, beatNamed, nextOpened, questsDone, goalStatesOf, LIKE_GAP, QUEST_AFFECTION, storyNpcsAfter, placeHeading,  talkStartIndex, metNames, NPC_LOOKS, relationOf, heroFits, wasTold, wearNew, rollOutcome, timeOfDay,  gritOf, goalPath, preparedGoal, currentGoalOf, alikeQuest, sameQuest, PARTY_LIMIT, npcLevel, joinTemp, FIRST_LIKE_MAX, dismissTemps, storyFoes, foeLevel, withStory, storyProgress, storyPointsOf, finalBoss, weightOf, questStakes, questWeight, MapPin, cityPlaces, cityOfPlace, defaultMapGenre, defaultCharacterConfig, Game, DiceResult, Session, TALK_LIMIT, talkTurns, questsOf, QUEST_REPUTATION, startGold, applyQuests, clampAffection, attitudeTier, REPUTATION_STEP, clampReputation, reputationRank, formatReputation, knownNpcNames, makeId, AFTERMATH, reachablePins, d, startCombat, debugFoe, HOSTILE_AFFECTION, CLASH_GAP, maxManaOf, maxHpOf, growthFields, growStats, withXp, storyEnds, TALK_ACCEPT, rewardBase, regionWhere, playerActs, HP_REGEN_TURN, QuestClear, battleIntro, josa, talkEntries, withPlayerLine, QUEST_GOLD, AFFECTION_STEP, AFFECTION_UNIT, AFFECTION_GAIN, MANA_REGEN_TURN, train } from './core';
 import type { Beat } from '../quest-beats';
 import { GRADE_LABELS, KIND_LABELS, SKILLS, infoOf, gearOf, bonusText, skillText, enemyGear, gradeForTier, dropChance, rollGrade, rollSkill, randomGearKind, gearName, POTIONS, healShareOf, enemySkill, enemySkillText, type EnemySkill, type Grade, type ItemInfo, type ItemKind, type Equipped } from '../items';
 import { foesOf, findFoe, trophyOf, foeImage, isFoeName, pickEncounter, foeInText, wordIn, type Foe } from '../monsters';
@@ -24,7 +24,7 @@ export function applyReply(game: Game, current: Session, data: any, message: str
   if (Array.isArray(data.choices)) data.choices = data.choices.map(asYou);
   if (Array.isArray(data.parts)) data.parts = data.parts.map((p: unknown) => p && typeof p === 'object' ? { ...p, text: asYou((p as { text?: unknown }).text) } : p);
   // The heading's time is the game clock's (timeOfDay), whatever the writer put there.
-  if (typeof data.text === 'string' && !debug) data.text = data.text.replace(/^(\s*【[^】·]+·\s*)[^】]*】/, `$1${timeOfDay(current)}】`);
+  if (typeof data.text === 'string' && !debug) data.text = placeHeading(game, current, data.text).replace(/^(\s*【[^】·]+·\s*)[^】]*】/, `$1${timeOfDay(current)}】`);
   // The scene that wraps up a fight, a flight or a talk (its prompt carries that fight's numbers).
   const aftermath = AFTERMATH.test(message);
   // The numbers are the game's (2026-11-19 playtest). The bookkeeper reads the log, so it took a fight's "받은 피해 68" off a
@@ -33,14 +33,16 @@ export function applyReply(game: Game, current: Session, data: any, message: str
   // gold the player handed over or took in a deal that named the amount; gear is paid by the game alone. Fame is the writer's [명성] (2026-12-01: zeroed here, every [명성] was lost).
   if (!debug) {
     const max = maxHpOf(game, current), hpSaid = Number(data.hpDelta) || 0;
-    data.hpDelta = current.mode === 'combat' ? data.hpDelta : current.mode === 'talk' || settle ? 0
+    data.hpDelta = current.mode === 'combat' ? data.hpDelta : current.mode === 'talk' || settle || message.startsWith('시스템이 이동을 확정') ? 0
       : aftermath ? Math.max(0, Math.min(Math.round(max * 0.3), Math.trunc(hpSaid)))
       : Math.max(Math.min(-1, -Math.round(max * 0.2)), Math.min(Math.round(max * 0.3), Math.trunc(hpSaid)));
     // Scene harm stops at 1: only a fight kills.
     if (data.hpDelta < 0 && current.mode !== 'combat') data.hpDelta = Math.max(data.hpDelta, 1 - current.hp);
     // Gold moves as the writer said ([골드]). After a fight the game has settled the drop or the loss itself and tells the writer
     // so ("게임이 이미 줌/뺐음", page.tsx finishBattle); what else changed hands in that scene is the writer's.
-    data.goldDelta = Math.round(Number(data.goldDelta) || 0);
+    // ...but the scene right after a fight pays nothing more: the game already gave the drop (a win paid twice, audit 2026-11-23).
+    data.goldDelta = message.startsWith('전투 결과:') ? 0 : Math.round(Number(data.goldDelta) || 0);
+    if (message.startsWith('전투 결과:')) data.addItems = [];
     // Gear comes from fights and finished goals (the game's tables); other gear the scene hands over is kept as a story thing,
     // never worn (the scenes kept mentioning a sword the bag didn't have, 2026-11-20). What was obtained is the bookkeeper's
     // reading; the player's words no longer have to say "챙긴다" (user 2026-11-26). A goal's reward it names is graded below.
@@ -86,7 +88,7 @@ export function applyReply(game: Game, current: Session, data: any, message: str
     }
     const activeImageKey = typeof data.imageKey === 'string' && ((game.npcPortraits||[]).some(n=>!!n.image&&`${n.name}::기본`===data.imageKey)||(game.imageCells||[]).some(cell=>{const row=(game.imageRows||[]).find(r=>r.id===cell.rowId);const col=(game.imageColumns||[]).find(c=>c.id===cell.columnId);return row&&col&&`${row.name}::${col.name}`===data.imageKey;})) ? data.imageKey : undefined;
     const suggestedActions = Array.isArray(data.choices) ? data.choices.filter((v: unknown): v is string => typeof v === 'string' && v.trim().length > 0).map((v: string) => v.trim().slice(0, 140)).slice(0, 4) : [];
-    const relationships = [...(current.relationships || [])];
+    const relationships = [...(current.relationships || [])], likedAt = { ...(current.likedAt || {}) };
     if (Array.isArray(data.relationshipUpdates)) {
       for (const raw of data.relationshipUpdates.slice(0, 12)) {
         if (!raw || typeof raw.name !== 'string' || isFoeName(defaultMapGenre(game), raw.name)) continue;
@@ -105,7 +107,11 @@ export function applyReply(game: Game, current: Session, data: any, message: str
         const change0 = typeof raw.affectionChange === 'number' && Number.isFinite(raw.affectionChange) ? raw.affectionChange : 0;
         // Whether a deed moves them again is the writer's: the log line names why goodwill last rose (affectionNotes).
         // A gain counts AFFECTION_GAIN times the writer's amount (user 2026-12-01: +5 a deed was too slow); a loss as written.
-        const change = change0 > 0 ? change0 * AFFECTION_GAIN : change0;
+        // The same liked deed raises goodwill once per LIKE_GAP actions (a number): doing it every scene does not farm it.
+        const likeKey = change0 > 0 && typeof raw.because === 'string' && raw.because ? `${name}|${raw.because}` : '';
+        const again = !!likeKey && playerActs(current) - (likedAt[likeKey] ?? -LIKE_GAP) < LIKE_GAP;
+        if (likeKey && !again) likedAt[likeKey] = playerActs(current);
+        const change = again ? 0 : change0 > 0 ? change0 * AFFECTION_GAIN : change0;
         // How much is the writer's [호감] amount (user 2026-12-01), at most AFFECTION_STEP a scene.
         const step = Math.max(-AFFECTION_STEP, Math.min(AFFECTION_STEP, Math.round(change))), affection = debug && proposed !== undefined ? proposed : clampAffection((previous?.affection ?? 0) + step);
         const person = { id: previous?.id || makeId(), name: previous?.name || name, relation, affection };
@@ -129,6 +135,15 @@ export function applyReply(game: Game, current: Session, data: any, message: str
       const b = beatNamed(game, { ...current, delivered: [...(current.delivered || []), ...judged.map(x => x.then)] }, t);
       if (b && !judged.includes(b)) { judged.push(b); if (note.trim()) beatNotes[b.then] = note.trim().slice(0, 200); }
     }
+    // A line with a price (핍's tip) takes it when the writer marks it told, in place of its [골드] for it; one the hero can't pay
+    // is not told (G57, c675a56 turn.ts:200).
+    const purse = current.characterGold ?? startGold(game), priced = judged.filter(b => b.do === 'talk' && b.pay);
+    const beatPay = priced.reduce((a, b) => a + ((b as { pay?: number }).pay || 0), 0);
+    if (beatPay > purse) for (const b of priced) { judged.splice(judged.indexOf(b), 1); delete beatNotes[b.then]; }
+    const paidNow = beatPay > purse ? 0 : beatPay;
+    // A thing the partner noticed is told once per talk (G69, c675a56 turn.ts:136).
+    const noticed = current.mode === 'talk' && typeof data.howKnown === 'string' ? data.howKnown.match(/^\[소지품: [^\]]+\]/)?.[0] : undefined;
+    if (noticed && current.log.slice(Math.max(0, talkStartIndex(current.log, current.talkNpc || ''))).some(l => l.startsWith(`대화-단서: ${noticed}`))) data.howKnown = '';
     const turnLog = settle ? current.log : [...withPlayerLine(current.log, current.mode === 'talk' ? data.playerLine : ''), ...(current.mode === 'talk' && current.talkNpc && !data.talkLeft ? [...talkEntries(current.talkNpc, data)] : [`GM: ${String(data.text || 'GM 응답이 없습니다.')}`])];
     // The opening reply (the player hasn't said anything yet) never ends a talk.
     const talking = current.mode === 'talk' && !!current.talkNpc ? talkTurns({ ...current, log: turnLog }) : 0;
@@ -137,11 +152,15 @@ export function applyReply(game: Game, current: Session, data: any, message: str
     // whose last step was the report to 에드리아 closed only after the hero had set off for the next place.
     const delivered = judged.length ? [...(current.delivered || []), ...judged.map(b => b.then).filter(t => !wasTold(current.delivered, t))] : current.delivered;
     const seen = { ...current, delivered, log: [...turnLog, ...(talkOver ? [`시스템: ${current.talkNpc}${josa(current.talkNpc!, '와')}의 대화가 끝났습니다.`] : [])] };
+    // A 실패 for a story step is no trigger: its states (told to the writer) have none (G61).
+    data.failedQuests = (Array.isArray(data.failedQuests) ? data.failedQuests : []).filter((c: unknown) => !questsOf(current).some(q => !goalStatesOf(game, q).includes('실패') && applyQuests([q], { failedQuests: [c] }).failed.length));
     const closing = applyQuests(questsOf(current), { completedQuests: data.completedQuests, failedQuests: data.failedQuests }).done;
     // A job the hero took in a talk is the writer's [대화 끝: … | 맡은 일], the one say on it (the bookkeeper's own list there was a second):
     // 레지나's 창고와 부엌 정리 was taken, the bookkeeper's addQuests came back empty, and her story never started (2026-11-23).
     const taken = current.mode === 'talk' && current.talkNpc && typeof data.task === 'string' && data.task ? [{ text: data.task, giver: current.talkNpc }] : [];
-    const addQuests = [...(Array.isArray(data.addQuests) ? data.addQuests : []), ...taken].flatMap((x: unknown) => { const giver = offeredBy(x), q = preparedGoal(game, current, offerText(x), closing); return q ? [{ text: q, giver }] : []; }).filter((o, i, all) => all.findIndex(p => p.text === o.text) === i);
+    // What a goal the writer closed hands on to opens with it (G47, G60): the writer was told so with the goal (goalStates).
+    const handedOn = closing.map(q => nextOpened(game, q)).filter(n => n && ![...questsOf(current), ...questsDone(current)].some(x => sameQuest(x, n))).map(text => ({ text, giver: '' }));
+    const addQuests = [...(Array.isArray(data.addQuests) ? data.addQuests : []), ...taken, ...handedOn].flatMap((x: unknown) => { const giver = offeredBy(x), q = preparedGoal(game, current, offerText(x), closing); return q ? [{ text: q, giver }] : []; }).filter((o, i, all) => all.findIndex(p => p.text === o.text) === i);
     const questLog0 = applyQuests(questsOf(current), { ...data, addQuests }, current.questGivers || {});
     // The hidden task (a talk's settled job) ends quietly when the GM closes it: no goal line, no purse.
     const taskText = current.task?.text || '', taskEnds = !!taskText && [data.completedQuests, data.failedQuests].flat().some((c: unknown) => typeof c === 'string' && (c.trim() === taskText || alikeQuest(taskText, c.trim())));
@@ -161,12 +180,13 @@ export function applyReply(game: Game, current: Session, data: any, message: str
     // Every affection change is spelled out, so the player sees what their choices did.
     // A first meeting's impression too: the relationship tab showed goodwill the log never mentioned (2026-11-19 playtest).
     if (rollPay?.person) pay(rollPay.person.name, rollPay.person.by);
+    for (const giver of questLog.doneGivers) if (giver) pay(giver, QUEST_AFFECTION);
     const affectionNotes = relationships.flatMap(p => { const before = (current.relationships || []).find(r => r.id === p.id); const diff = before ? p.affection - before.affection : p.affection; return diff ? [`${p.name} ${before ? '호감도' : '첫인상'} ${diff > 0 ? '+' : ''}${diff} (${attitudeTier(p.affection).label})`] : []; });
     if (affectionNotes.length) fx.notice = affectionNotes.join(' · ');
     const reputation = clampReputation((current.reputation || 0) + repDelta);
     // A goal's purse is the game's; the writer's [골드] is only what the scene itself moved (a trade, a bribe). Never below 0.
     const goldBefore = current.characterGold ?? startGold(game);
-    const goldDelta = Math.max(-goldBefore, (typeof data.goldDelta === 'number' && Number.isFinite(data.goldDelta) ? Math.round(data.goldDelta) : 0) + questSum('gold'));
+    const goldDelta = Math.max(-goldBefore, (paidNow ? -paidNow : typeof data.goldDelta === 'number' && Number.isFinite(data.goldDelta) ? Math.round(data.goldDelta) : 0) + questSum('gold'));
     const characterGold = goldBefore + goldDelta;
     // A big deed gets its own fanfare instead of a quiet log line.
     if (Math.abs(repDelta) >= 300 && !questLog.done.length) fx.repBurst = { delta: repDelta, total: reputation };
@@ -219,7 +239,7 @@ export function applyReply(game: Game, current: Session, data: any, message: str
     const seenAt = current.scenePlace || (game.maps || []).find(m => m.id === current.mapId)?.pins.find(p => p.id === current.pinId)?.name || '';
     const seenNow = current.mode === 'talk' && current.talkNpc ? [current.talkNpc] : !current.mode ? stageNpcs : [];
     const npcSeen = seenAt && seenNow.length ? { npcSeen: { ...(current.npcSeen || {}), ...Object.fromEntries(seenNow.map(n => [n, seenAt])) } } : {};
-    const result: Session = dismissTemps({ ...train(current, exercised), ...npcSeen, ...(marked ? { savePoint: true } : {}), ...(Array.isArray(data.settled) && data.settled.length ? { settled: withSettled(current.settled, data.settled) } : {}), ...(judged.length ? { beatNotes } : {}), choiceDest, choiceTalk, choiceFight, delivered, ...(spoken ? { heroRegister: { ...(current.heroRegister || {}), [partnerNow]: spoken } } : {}), ...(taskEnds ? { task: undefined } : {}), typed: undefined, ...(!current.mode ? { talkPurpose: talkTo && doing ? { npc: talkTo, action: doing, ...(sought ? { sought: true } : {}) } : undefined } : {}), ...(manaMax > 0 && !gritOf(game, current) && current.mode !== 'combat' && !settle ? { mana: Math.min(manaMax, (current.mana ?? manaMax) + Math.round(manaMax * MANA_REGEN_TURN)) } : {}), npcVoices, relationships: relationships.map(r => (current.relationships || []).some(p => p.id === r.id) ? { ...r, relation: relationOf(game, party, r) } : r), quests: questLog.quests, questGivers: questLog.givers, ...(focusTo ? { focus: focusTo, focusAt: current.log.length } : {}), reputation, characterGold, party, npcCombat, goalCompleted, sceneNpcs: stageNpcs, handledNpcs: debug ? handledNpcs.filter(n => !stageNpcs.includes(n)) : handledNpcs, combat, suggestedActions: nextActions, hp, inventory, flags, activeImageKey, ...(debugPin ? { pinId: debugPin.id } : {}),
+    const result: Session = dismissTemps({ ...train(current, exercised), likedAt, storyNpcs: storyNpcsAfter(current, relationships), ...npcSeen, ...(marked ? { savePoint: true } : {}), ...(Array.isArray(data.settled) && data.settled.length ? { settled: withSettled(current.settled, data.settled) } : {}), ...(judged.length ? { beatNotes } : {}), choiceDest, choiceTalk, choiceFight, delivered, ...(spoken ? { heroRegister: { ...(current.heroRegister || {}), [partnerNow]: spoken } } : {}), ...(taskEnds ? { task: undefined } : {}), typed: undefined, ...(!current.mode ? { talkPurpose: talkTo && doing ? { npc: talkTo, action: doing, ...(sought ? { sought: true } : {}) } : undefined } : {}), ...(manaMax > 0 && !gritOf(game, current) && current.mode !== 'combat' && !settle ? { mana: Math.min(manaMax, (current.mana ?? manaMax) + Math.round(manaMax * MANA_REGEN_TURN)) } : {}), npcVoices, relationships: relationships.map(r => (current.relationships || []).some(p => p.id === r.id) ? { ...r, relation: relationOf(game, party, r) } : r), quests: questLog.quests, questGivers: questLog.givers, ...(focusTo ? { focus: focusTo, focusAt: current.log.length } : {}), reputation, characterGold, party, npcCombat, goalCompleted, sceneNpcs: stageNpcs, handledNpcs: debug ? handledNpcs.filter(n => !stageNpcs.includes(n)) : handledNpcs, combat, suggestedActions: nextActions, hp, inventory, flags, activeImageKey, ...(debugPin ? { pinId: debugPin.id } : {}),
       log: [...turnLog, ...(current.mode === 'combat' && current.combat?.round === 0 && combat ? [battleIntro(combat, hp, maxHpOf(game, current))] : []), ...(drinkNote ? [drinkNote] : []), ...(restNote ? [restNote] : []), ...(debugPin ? [`시스템: [테스트] ${debugPin.name}${josa(debugPin.name, '로')} 이동했습니다.`] : []), ...questLog.done.map((q, i) => `시스템: 목표 완료 — ${q}${questLog.doneGivers[i] ? ` (의뢰인 ${questLog.doneGivers[i]})` : ''}`), ...questLog.failed.map(q => `시스템: 목표 실패 — ${q}`), ...affectionNotes.map(n => `시스템: ${n}`), ...(repDelta ? [`시스템: 명성 ${formatReputation(repDelta)} (${reputation.toLocaleString('ko-KR')} · ${reputationRank(reputation)})`] : []), ...(goldDelta ? [`시스템: 골드 ${goldDelta > 0 ? '+' : ''}${goldDelta} (보유 ${characterGold.toLocaleString('ko-KR')})`] : []), ...deserters.map(n => `시스템: ${n}${josa(n, '이')} 일행을 떠납니다.`),...questLog.added.map(q => `시스템: 새 목표 — ${q}`), ...(hp !== current.hp && !restNote && !drinkNote ? [`시스템: HP ${current.hp} → ${hp}`] : []),...(add.length ? [`시스템: 획득 — ${add.join(', ')}`] : []), ...(remove.filter((x: string) => !drunk.includes(x)).length ? [`시스템: 사용 — ${remove.filter((x: string) => !drunk.includes(x)).join(', ')}`] : []), ...(goalCompleted && !current.goalCompleted ? ['시스템: 최종 목표 달성 — 게임 완료'] : [])] });
     // Experience: deeds the GM recognised, plus every quest finished this turn.
     const lv = current.level || 1;

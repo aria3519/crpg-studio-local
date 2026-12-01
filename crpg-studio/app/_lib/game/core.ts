@@ -512,12 +512,19 @@ export const joinTemp = (s: Session, npc: string, goal: string, line = `시스�
 // if the player agrees in a talk they come along like anyone else, for the job the talk settled (joinTemp, dismissTemps).
 export const GUIDES: Record<string, string> = { 그림우드: '넬' };
 export const guideOf = (g: Game, s: Session, place: string) => { const guide = GUIDES[place] || ''; return guide && !(s.party || []).includes(guide) ? guide : ''; };
-// Companions leave only when the writer says so ([떠남], turn.ts); this only tidies the job list of those no longer along.
+// Someone who came along for one job goes home TEMP_MIN_ACTS actions after it is no longer open (G53, as before 09b8466; user
+// 2026-11-27: they join for the job the talk settled "and leave when it is done"). The writer's [떠남] can send anyone off sooner.
+export const TEMP_MIN_ACTS = 3;
+const stillOpen = (s: Session, goal: string) => questsOf(s).includes(goal) || s.task?.text === goal;
 export const dismissTemps = (s0: Session): Session => {
   // tempPending only in saves from before companions joined at once.
   const s: Session = s0.tempPending ? joinTemp({ ...s0, tempPending: undefined }, s0.tempPending.npc, s0.tempPending.goal) : s0;
-  const temp = s.tempParty || {}, gone = Object.keys(temp).filter(n => !(s.party || []).includes(n));
-  return gone.length ? { ...s, tempParty: Object.fromEntries(Object.entries(temp).filter(([n]) => !gone.includes(n))) } : s;
+  const temp = s.tempParty || {}, party = s.party || [];
+  const gone = Object.keys(temp).filter(n => !party.includes(n) || (!stillOpen(s, temp[n]) && playerActs(s) - (s.tempSince?.[n] ?? 0) >= TEMP_MIN_ACTS));
+  if (!gone.length) return s;
+  const home = gone.filter(n => party.includes(n));
+  return { ...s, party: party.filter(n => !home.includes(n)), tempParty: Object.fromEntries(Object.entries(temp).filter(([n]) => !gone.includes(n))), sceneNpcs: (s.sceneNpcs || []).filter(n => !home.includes(n)), handledNpcs: [...new Set([...(s.handledNpcs || []), ...home])], suggestedActions: (s.suggestedActions || []).filter(c => !home.some(n => c.includes(n))),
+    log: [...s.log, ...home.map(n => `시스템: 일을 마친 ${n}${josa(n, '이')} 임시 동행을 끝내고 돌아갑니다.`)] };
 };
 // The one goal on screen: what the player is busy with now. The director's read of the recent scenes wins when it is newer
 // than the game's own pick (a quest that just came up); with neither, the last quest in the list.
@@ -532,9 +539,12 @@ export const QUEST_LENGTH = 80;
 // It no longer guesses: a text containing another, a shared start, or most letter pairs alike made a [끝남] close the wrong
 // goal and a writer's own errand become a prepared step (user 2026-12-01: the scene AI judges, the game trusts and carries it out).
 const bareQuest = (t: string) => t.replace(/[^가-힣a-zA-Z0-9]/g, '');
-export const sameQuest = (a: string, b: string) => !!bareQuest(a) && bareQuest(a) === bareQuest(b);
-export const alikeQuest = sameQuest;
-// Finishing a quest pays out without waiting on the GM: reputation and a purse of gold. The giver's goodwill is the bookkeeper's call (a refused giver gained +10 in the 4th test).
+// The writer's goal text read as the goal it names, as before ab2bf8a (G52): one holds the other, or they share most of their
+// start; exact-only dropped [끝남] and [단계 완료] the writer shortened. Two errands that share a place name stay apart.
+export const sameQuest = (a: string, b: string) => { const x = bareQuest(a), y = bareQuest(b); if (!x || !y) return false; if (x.includes(y) || y.includes(x)) return true; let i = 0; while (i < x.length && x[i] === y[i]) i++; return i >= Math.min(15, Math.ceil(Math.min(x.length, y.length) * 0.5)); };
+const questPairs = (t: string) => { const x = bareQuest(t); return new Set(Array.from({ length: Math.max(0, x.length - 1) }, (_, i) => x.slice(i, i + 2))); };
+export const alikeQuest = (a: string, b: string) => { if (sameQuest(a, b)) return true; const p = questPairs(a), q = questPairs(b); if (Math.min(p.size, q.size) < 6) return false; let both = 0; for (const k of p) if (q.has(k)) both++; return both / Math.min(p.size, q.size) >= 0.5; };
+// Finishing a quest pays out without waiting on the GM: reputation and a purse of gold (and the giver's QUEST_AFFECTION, turn.ts).
 export const QUEST_REPUTATION = 150, QUEST_GOLD = 50;
 // How much hangs on a roll or a goal. The writer names it; the game turns it into the DC and the payout, so small things
 // early on are easy and pay little, and the turning points are hard and pay a lot (a straw dummy was a coin flip that paid nothing).
@@ -614,11 +624,11 @@ const beatNow = (g: Game, s: Session) => { const goal = currentGoalOf(s), beats 
 // asked; 회색 탑's 광신도 while the decision before it was still open). Not only the current goal's first beat: 권민재's 불량배 fight never reached the writer
 // while an earlier beat stood unmarked or another goal was followed (2026-12-01). No cool-down after a flight either: the writer
 // decides whether the foe comes after the hero.
-export const storyFights = (g: Game, s: Session): { foe: string; at: string[]; then: string }[] => {
+export const storyFights = (g: Game, s: Session): { foe: string; at: string[]; then: string; person?: boolean }[] => {
   const genre = defaultMapGenre(g), boss = finalBoss(g);
   const goals = [currentGoalOf(s), ...questsOf(s)].filter((q, i, a) => q && a.indexOf(q) === i);
   const fights = goals.flatMap(q => [...(stepOf(g, q)?.beats || []).filter(b => !wasTold(s.delivered, b.then)), ...(nextStepOf(g, q)?.beats || [])])
-    .flatMap(b => b.do === 'defeat' && b.foe !== boss && findFoe(genre, b.foe) ? [{ foe: b.foe, at: b.at || [], then: b.then }] : []);
+    .flatMap(b => b.do === 'defeat' && b.foe !== boss ? [{ foe: b.foe, at: b.at || [], then: b.then, ...(findFoe(genre, b.foe) ? {} : { person: true }) }] : []);
   // At 100% the final boss waits at its place; the scene brings it on when it gets there.
   const finale = boss && bossWaits(g, s) && findFoe(genre, boss) ? [{ foe: boss, at: [bossPlace(g)!], then: finaleQuest(g) || '' }] : [];
   return [...finale, ...fights].filter((f, i, a) => a.findIndex(x => x.foe === f.foe) === i);
@@ -688,11 +698,24 @@ export const wasTold = (delivered: string[] | undefined, then: string) => !!deli
 export const beatsDone = (beats: Beat[], _log?: string[], _from?: number, delivered?: string[]) => { const i = beats.findIndex(b => !wasTold(delivered, b.then)); return i < 0 ? beats.length : i; };
 // The beat the writer's [단계 완료: 그 줄] names, among the open goals' beats not told yet: the line as written (its outcome
 // part in full, spacing aside). The game no longer guesses one from a part of it, a likeness, or a bare tag (G3).
+// The scene heading names where the game has the player (G56, c675a56 placeHeading): a heading naming another place is fixed.
+export const placeHeading = (g: Game, s: Session, text: string) => {
+  const m = text.match(/^(\s*【)([^】·|]+)/);
+  if (!m || s.mode) return text;
+  const pinHere = (g.maps || []).find(x => x.id === s.mapId)?.pins.find(p => p.id === s.pinId)?.name || '', here = s.scenePlace || pinHere;
+  const label = m[2].trim();
+  if (!here || label.includes(here) || (!s.scenePlace && pinHere && label.includes(pinHere))) return text;
+  const elsewhere = cityPlaces(defaultMapGenre(g)).some(([n]) => label.includes(n)) || (g.maps || []).some(x => x.pins.some(p => p.kind !== 'exit' && p.kind !== 'event' && p.name.length >= 2 && label.includes(p.name)));
+  return elsewhere ? text.replace(/^(\s*【)[^】·|]+/, `$1${here} `).replace(/^(\s*【[^】·|]*?)\s+(】)/, '$1$2') : text;
+};
 export const beatNamed = (g: Game, s: Session, said: string): Beat | undefined => {
-  const t = bareQuest(said), goals = questsOf(s);
-  if (!t) return undefined;
+  // As before ab2bf8a (G52, G72): a bare [단계 완료] is the current goal's next line; a line in other words is read as the one it names.
+  const t = said.trim(), goals = [currentGoalOf(s), ...questsOf(s)].filter((q, i, a) => q && a.indexOf(q) === i);
   const open = goals.flatMap(q => (stepOf(g, q)?.beats || []).filter(b => !wasTold(s.delivered, b.then)));
-  return open.find(b => t.includes(bareQuest(b.then)));
+  // (the goal followed now, or the only open one)
+  if (!t) return (stepOf(g, currentGoalOf(s) || (questsOf(s).length === 1 ? questsOf(s)[0] : ''))?.beats || []).find(b => !wasTold(s.delivered, b.then));
+  const line = (b: Beat) => `${beatGoal(b)} → ${b.then}`;
+  return open.find(b => line(b) === t || t.includes(b.then) || b.then.includes(t)) || open.find(b => t.includes(beatGoal(b)) || alikeQuest(b.then, t));
 };
 // The final boss: material of the chosen world (the foe its story data ends on). The game ends only when it falls.
 const lastBeat = (g: Game) => (mainChain(g) || []).slice(-1)[0]?.beats.filter(b => b.do === 'defeat').pop();
@@ -747,10 +770,32 @@ export const finaleQuest = (g: Game): string | undefined => { const b = lastBeat
 // The goal is never hidden any more (user 2026-12-01: the writer decides); a talk partner outside its story gets it marked.
 // What the writer is told of the goals: the one followed now and the prepared path of every open goal (all its beats, done or
 // not). Which beat happened, which goal ends and who knows what is the writer's (user 2026-12-01).
+// What a prepared goal hands on to when the writer closes it (G47, G60): its story's next step, or the finale after the main
+// line's last step before the boss. Told to the writer with the goal (goalStates); turn.ts opens it on the writer's 끝남.
+export const nextOpened = (g: Game, q: string): string => {
+  const n = nextStepOf(g, q), chain = mainChain(g) || [];
+  return !n ? '' : chain.length && n === chain[chain.length - 1] ? finaleQuest(g) || '' : n.q;
+};
+// People one story (the current goal) brings in: 1~2, 3 for a long one (user, 2026-11-12). storyNpcs counts who was met under
+// the goal; once full the writer gets only people already met (storyCastFull), as 넬 and 실바엘 joined 에드리아 within three actions.
+export const storyCastFull = (g: Game, s: Session) => { const goal = currentGoalOf(s); return !!goal && (s.storyNpcs?.goal === goal ? s.storyNpcs.names.length : 0) >= (goalPath(g, goal).length > 3 ? 3 : 2); };
+export const storyNpcsAfter = (s: Session, relationships: { name: string }[]) => {
+  const goal = currentGoalOf(s), before = new Set((s.relationships || []).map(r => r.name));
+  return { goal, names: [...new Set([...(s.storyNpcs?.goal === goal ? s.storyNpcs.names : []), ...relationships.map(r => r.name).filter(n => !before.has(n))])] };
+};
+// Who takes a fight they didn't start as a bout (old respectsStrength): material for the writer's [전투 | 겨루기] (G81).
+export const RESPECTS_STRENGTH = ['에드리아 하르트', '브리아', '우르술라', '남궁세린', '팽소연', '홍랑'];
+export const RESPECT_WIN = 15, CLASH_RECENT = 8;
+// The decision the current goal is at (its next line is a 'choose'), for the writer's choices (G50; withDecision put them in itself).
+export const decisionNow = (g: Game, s: Session): string[] => { const b = (stepOf(g, currentGoalOf(s))?.beats || []).find(x => !wasTold(s.delivered, x.then)); return b?.do === 'choose' ? b.options : []; };
+export const goalStatesOf = (g: Game, q: string) => stepOf(g, q) ? ['계속', '끝남'] : ['계속', '끝남', '실패'];
 export const gmGoal = (g: Game, s: Session) => {
   const goal = currentGoalOf(s), task = s.task?.text || '', open = questsOf(s);
+  // Each open goal's state, for the writer's [목표 상태] (G46): how many prepared lines are left, what opens when it ends, and
+  // the states it can take. A story step has no 실패 (G61): it ends by its lines or by the player's 포기, as before 7505478.
+  const goalStates = open.map(q => { const beats = stepOf(g, q)?.beats, next = nextOpened(g, q); return { goal: q, states: goalStatesOf(g, q), ...(beats ? { left: beats.filter(b => !wasTold(s.delivered, b.then)).length } : {}), ...(next ? { opensNext: next } : {}) }; });
   const goalPaths = Object.fromEntries(open.filter(q => q !== goal).flatMap(q => { const p = goalPath(g, q, s); return p.length ? [[q, p]] : []; }));
-  return { currentGoal: goal, goalPath: goal ? goalPath(g, goal, s) : [], ...(Object.keys(goalPaths).length ? { goalPaths } : {}), quests: [...open, ...(task && !open.some(q => alikeQuest(q, task)) ? [task] : [])] };
+  return { currentGoal: goal, goalPath: goal ? goalPath(g, goal, s) : [], ...(Object.keys(goalPaths).length ? { goalPaths } : {}), goalStates, quests: [...open, ...(task && !open.some(q => alikeQuest(q, task)) ? [task] : [])] };
 };
 // The way to the final boss opens when the boss's story line (the old main story, all but its last step: the boss fight) is
 // done, not at 100% (user 2026-11-20): the player may go at once or grow first. Steps passed over count as passed (mainAt).
@@ -813,7 +858,8 @@ export const foeLevel = (g: Game, s: Session, foe: Foe, rand = () => hashText(`$
 export const writerFoes = (g: Game, s: Session) => {
   const { now, later } = storyFoes(g, s);
   // Which of them the scene brings is the writer's; the game sets each one's level when it is met (foeLevel). Only the final boss waits for its way to open.
-  return foesOf(defaultMapGenre(g)).filter(f => now.includes(f.name) || !later.includes(f.name));
+  // Roaming foes within reach of the player's level (lv+4, a number; old writerFoes): a Lv.3 hero no longer meets a dragon's kin.
+  return foesOf(defaultMapGenre(g)).filter(f => now.includes(f.name) || (!later.includes(f.name) && foeLevelRange(f.power, !!f.boss)[0] <= (s.level || 1) + 4));
 };
 export const startGold = (g: Game) => (g.characterConfig || defaultCharacterConfig()).initialGold;
 export const applyQuests = (quests: string[], data: { addQuests?: unknown; completedQuests?: unknown; failedQuests?: unknown }, givers: Record<string, string> = {}) => {
@@ -838,6 +884,10 @@ export const applyQuests = (quests: string[], data: { addQuests?: unknown; compl
 export const AFFECTION_MIN = -100, AFFECTION_MAX = 100, AFFECTION_STEP = 25, AFFECTION_UNIT = 5, AFFECTION_GAIN = 2;
 // A first impression starts at most here; goodwill beyond it is earned by what each person likes (LIKE_GAP actions apart).
 export const FIRST_LIKE_MAX = 10, LIKE_GAP = 5;
+// A finished job raises its giver's goodwill by this; running from a fight costs this much reputation (numbers, the game's).
+export const QUEST_AFFECTION = 10, FLEE_REPUTATION = 20;
+// Hostile factions get in the way at random in dangerous places, never two scenes running (dice; G55, c675a56).
+export const INTERFERE_GAP = 5, INTERFERE_CHANCE = 0.35;
 export const clampAffection = (v: number) => Math.max(AFFECTION_MIN, Math.min(AFFECTION_MAX, Math.round(v)));
 export const attitudeTier = (a: number) => a <= -60 ? { label: '적대', tone: 'hostile', act: '적극적으로 해친다: 도움·거래 거절, 위협, 방해, 거짓 정보, 경비나 동료를 부르거나 기회가 오면 공격·함정' }
   : a <= -20 ? { label: '반감', tone: 'cold', act: '경계하고 비협조적이다: 퉁명한 짧은 대답, 정보 숨김이나 거짓말, 웃돈·담보 요구, 부탁은 대가 없이 거절, 뒤에서 험담' }
@@ -880,7 +930,7 @@ export const npcProfiles = (g: Game, s: Session) => {
     const rel = (s.relationships || []).find(r => r.name.trim() === name.trim());
     const attitude = rel ? { relation: rel.relation, affection: rel.affection, attitude: attitudeTier(rel.affection).label } : { attitude: '아직 만나지 않음' };
     const unmetLook = NPC_LOOKS[name] && !metNames(s).includes(name) ? NPC_LOOKS[name] : '';
-    return { name, inScene: stage.includes(name), ...(unmetLook ? { heroCalls: unmetLook } : {}), ...((s.party || []).includes(name) ? { inParty: true } : {}), ...(!(s.party || []).includes(name) ? { joins: joinNeedText(g, name) } : {}),profile: [line, card].filter(Boolean).join(' | ').slice(0, 320), ...(s.npcNotes?.[name] ? { remembers: stage.includes(name) || (s.party || []).includes(name) ? s.npcNotes[name] : s.npcNotes[name].slice(0, 200) } : {}), speechStyle: s.npcVoices?.[name] || '', ...attitude };
+    return { name, inScene: stage.includes(name), ...(unmetLook ? { heroCalls: unmetLook } : {}), ...((s.party || []).includes(name) ? { inParty: true } : {}), ...(!(s.party || []).includes(name) ? { joins: joinNeedText(g, name) } : {}), ...(RESPECTS_STRENGTH.includes(name) ? { respectsStrength: true } : {}),profile: [line, card].filter(Boolean).join(' | ').slice(0, 320), ...(s.npcNotes?.[name] ? { remembers: stage.includes(name) || (s.party || []).includes(name) ? s.npcNotes[name] : s.npcNotes[name].slice(0, 200) } : {}), speechStyle: s.npcVoices?.[name] || '', ...attitude };
   });
 };
 
@@ -1145,16 +1195,25 @@ export const rewardBase = (level: number) => gradeForTier(tierOfLevel(level));
 // Regional stories (app/_lib/regional-quests.ts): what each place has going on, material for the director and the writer.
 // A story opens by itself in its region when a quest slot is free; a full log means no new story shows up.
 export const RANK_FLOORS = [0, 100, 500, 2000, 5000, 15000];
+// A region story opens at its fame rank and act (numbers, as before 7505478; regional-quests.ts minRank, minAct).
+export const regionOpen = (g: Game, s: Session, r: { minRank?: number; minAct?: number }) => Math.max(0, s.reputation || 0) >= RANK_FLOORS[r.minRank || 0] && chaptersOpen(g, s) >= (r.minAct || 0);
 export const ALL_REGION_QUESTS = REGION_QUESTS;
 export const regionQuestsOf = (g: Game) => ALL_REGION_QUESTS.filter(r => r.genre === defaultMapGenre(g));
 // Where each story person is: where the writer last put them (npcSeen), else their home spot (PLACE_NPCS).
 const homeOf = (n: string) => Object.entries(PLACE_NPCS).find(([, people]) => people.includes(n))?.[0] || '';
+// Where a goal's next line meets someone (a talk, a duel, a scene with them) is where they stand (G51, as before ab2bf8a).
+const dueTalks = (g: Game, s: Session) => {
+  const out: Record<string, string[]> = {};
+  for (const q of questsOf(s)) { const b = (stepOf(g, q)?.beats || []).find(x => !wasTold(s.delivered, x.then)); if (b && 'with' in b && b.with && b.at?.length) for (const n of b.with) out[n] ||= b.at;
+    if (b?.do === 'talk' && b.at?.length && !out[b.npc]) out[b.npc] = b.at; else if (b?.do === 'defeat' && b.at?.length && !findFoe(defaultMapGenre(g), b.foe) && !out[b.foe]) out[b.foe] = b.at; }
+  return out;
+};
 export const npcWhereabouts = (g: Game, s: Session): Record<string, string> => {
-  const out: Record<string, string> = {};
+  const out: Record<string, string> = {}, due = dueTalks(g, s);
   // Where the writer last put someone ([등장] or a talk there) is where they are (user 2026-12-01: the scene AI decides); the
   // prepared story's place only stands in until then, and home after that. 에드리아, met at 사레타, was sent back to 북문 초소.
   // Where the writer last put someone ([등장] or a talk there), else where they live (G4): the prepared story's place no longer stands in.
-  for (const n of Object.values(PLACE_NPCS).flat()) out[n] = s.npcSeen?.[n] || homeOf(n);
+  for (const n of new Set([...Object.values(PLACE_NPCS).flat(), ...Object.keys(due)])) out[n] = s.npcSeen?.[n] || due[n]?.[0] || homeOf(n);
   return out;
 };
 export const regionWhere = (g: Game, s: Session) => { const map = (g.maps || []).find(m => m.id === s.mapId); const pin = map?.pins.find(p => p.id === s.pinId); return `${map?.name || ''} ${pin?.name || ''} ${s.scenePlace || ''}`; };
@@ -1209,9 +1268,9 @@ export const offerableJobs = (g: Game, s: Session, doneNow: string[] = []): { q:
   const talkers = (beats: Beat[] = []) => beats.flatMap(b => b.do === 'talk' ? [b.npc] : []);
   const at = mainAt(chain, done), next = at + 1 < chain.length - 1 ? chain[at + 1] : undefined;
   const main = next && free(next.q) ? [{ q: next.q, giver: talkers(next.beats)[0] || talkers(chain[at]?.beats).at(-1) || '' }] : [];
-  // The finale once the boss's way is open; every region story's first step, whatever the hero's fame (the writer weighs that).
+  // The finale once the boss's way is open; every region story's first step once its fame rank and act are reached (G77).
   const last = finaleQuest(g), finale = last && chain.length > 1 && mainAt(chain, done) >= chain.length - 2 && free(last) ? [{ q: last, giver: '' }] : [];
-  return [...main, ...finale, ...regionQuestsOf(g).flatMap(r => { const q = firstStep(r); return q ? [{ q, giver: r.giver }] : []; })];
+  return [...main, ...finale, ...regionQuestsOf(g).filter(r => regionOpen(g, s, r)).flatMap(r => { const q = firstStep(r); return q ? [{ q, giver: r.giver }] : []; })];
 };
 // The main story's steps after the one on offer, by name only (G14): the writer sees what lies ahead and decides; one named as
 // written is taken (preparedGoal). Not the final step (the finale opens by bossOpen).
