@@ -139,6 +139,8 @@
    "hpDelta": 0,
    "addItems": [],
    "removeItems": [],
+   "comesAlong": [],
+   "echoed": [],
    "addFlags": []
   }
  },
@@ -250,6 +252,8 @@
    "hpDelta": 0,
    "addItems": [],
    "removeItems": [],
+   "comesAlong": [],
+   "echoed": [],
    "addFlags": []
   }
  },
@@ -360,6 +364,8 @@
    "hpDelta": 0,
    "addItems": [],
    "removeItems": [],
+   "comesAlong": [],
+   "echoed": [],
    "addFlags": []
   }
  },
@@ -462,6 +468,8 @@
    "hpDelta": 0,
    "addItems": [],
    "removeItems": [],
+   "comesAlong": [],
+   "echoed": [],
    "addFlags": []
   }
  },
@@ -572,6 +580,8 @@
    "hpDelta": 0,
    "addItems": [],
    "removeItems": [],
+   "comesAlong": [],
+   "echoed": [],
    "addFlags": []
   }
  },
@@ -727,6 +737,8 @@
    "hpDelta": 0,
    "addItems": [],
    "removeItems": [],
+   "comesAlong": [],
+   "echoed": [],
    "addFlags": []
   }
  },
@@ -865,6 +877,8 @@
    "hpDelta": 0,
    "addItems": [],
    "removeItems": [],
+   "comesAlong": [],
+   "echoed": [],
    "addFlags": []
   }
  },
@@ -975,6 +989,8 @@
    "hpDelta": 0,
    "addItems": [],
    "removeItems": [],
+   "comesAlong": [],
+   "echoed": [],
    "addFlags": [
     "단서:그림우드-삼실"
    ]
@@ -1251,6 +1267,8 @@
     "거친 삼실"
    ],
    "removeItems": [],
+   "comesAlong": [],
+   "echoed": [],
    "addFlags": [
     "단서:그림우드-삼실"
    ]
@@ -1365,6 +1383,8 @@
    "hpDelta": 0,
    "addItems": [],
    "removeItems": [],
+   "comesAlong": [],
+   "echoed": [],
    "addFlags": []
   }
  }

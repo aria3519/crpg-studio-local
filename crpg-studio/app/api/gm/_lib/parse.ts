@@ -124,6 +124,9 @@ export function readWritten(c: Ctx) {
     // Where each way on goes is the writer's tag on it; the settled action is the first of them.
     data.goes = end ? [...read, ...(read[0] && data.nextAction ? [{ ...read[0], do: data.nextAction }] : [])] : [];
     readTags(tail, data, [partner]);
+    // [대화 끝 | 함께] with no way on is the partner coming along now (권민재 2026-12-01: 핍 agreed twice and never joined); with a
+    // way on, the page joins them for the job that talk settled (talkJoin).
+    if (data.joins && !data.nextAction && !data.comesAlong.some((c: { name: string }) => c.name === partner)) data.comesAlong.push({ name: partner, stays: false });
     const register = ownTag(tail, '말투')[0]?.replace(/\s/g, '');
     data.heroRegister = ['하십시오체', '해요체', '반말'].find(r => register === r || (r === '반말' && register === '해체')) || '';
     if (!lines.length) answeredByTag(tail, data);

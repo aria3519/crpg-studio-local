@@ -81,3 +81,14 @@ test('GM route sends the same prompts and gives the same answers', async () => {
   const want = JSON.parse(readFileSync(expectedFile, 'utf8'));
   for (const name of Object.keys(CASES)) assert.deepEqual(got[name], want[name], name);
 });
+
+// The writer's [함께] and [돌아옴] reach the game (권민재 2026-12-01: 핍 agreed to come along twice and never joined).
+test('GM route carries [함께] and [돌아옴] to the game', async () => {
+  const talk = { ...CASES['talk fill'] as Record<string, unknown> };
+  const tagged = await run({ ...talk, sceneText: '넬: "좋아요, 같이 가요."\n---\n[함께: 넬]\n[돌아옴: 늑대 발자국]\n1. "가자."' });
+  const a = tagged.answer as { comesAlong?: { name: string }[]; echoed?: string[] };
+  assert.deepEqual(a.comesAlong?.map(c => c.name), ['넬']);
+  assert.deepEqual(a.echoed, ['늑대 발자국']);
+  const ended = await run({ ...talk, closeTalk: true, talkTurns: 3, sceneText: '넬: "같이 갈게요."\n---\n[대화 끝: | 함께]' });
+  assert.deepEqual((ended.answer as { comesAlong?: { name: string }[] }).comesAlong?.map(c => c.name), ['넬']);
+});
