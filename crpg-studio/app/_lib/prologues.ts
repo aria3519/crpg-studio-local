@@ -7,8 +7,8 @@ import type { Beat } from './quest-beats';
 // firstQuest: the fixed first goal the game opens on, one with an outcome (pass a test, win a fight); later goals follow play.
 // questChain: the main quests that follow firstQuest, in order; finishing the last one is the ending.
 // act marks the step whose completion closes that act of the main story (4 = the finale).
-// beats: how the step gets done, in order (quest-beats.ts): talks, fights, places and choices the game itself checks,
-// each with what it brings, so the story moves on a fixed track and the mastermind comes out only when a beat says so.
+// beats: how the step is prepared to go, in order (quest-beats.ts): talks, fights, places and choices, each with what it
+// brings. Material for the scene AI, which says what happened; the game no longer checks them.
 // firstBeats are the opening errand's (firstQuest).
 export type MainStep = { q: string; act?: 1 | 2 | 3 | 4; beats: Beat[] };
 // startItems: what the prologue puts in the hero's hands (the knight's sword), given once at the start of the story.

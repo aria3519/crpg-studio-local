@@ -15,3 +15,6 @@ beta-data
 # local play: games, saves and their temp files (tests use tests/fixtures/game.json)
 saves/
 .next-beta*
+
+# Next.js가 빌드할 때마다 다시 만드는 파일 (베타 빌드는 경로가 달라 매번 바뀜)
+next-env.d.ts

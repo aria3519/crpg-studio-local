@@ -18,7 +18,17 @@ export const takeSettled = (text: string) => ({
 const tagsOf = (tail: string, name: string) => [...tail.matchAll(new RegExp(`\\[${name}\\s*[:：]\\s*([^\\]]+)\\]`, 'g'))].map(m => m[1].split('|').map(x => x.trim()));
 // The beats the writer says happened ([단계 완료: 그 줄], a bare one meaning the current goal's next): the game marks them as told.
 const stepsSaid = (tail: string) => [...tail.matchAll(/\[단계\s*완료\s*(?:[:：]\s*([^\]]*))?\]/g)].map(m => (m[1] || '').trim()).slice(0, 4);
-const XP: Record<string, string> = { '작은 성취': 'minor', '큰 성취': 'deed', '사건 해결': 'event' };
+const XP: Record<string, string> = { 작은성취: 'minor', 큰성취: 'deed', 사건해결: 'event' };
+// The story and the tags under it: split at the writer's "---" line, or at another rule line it drew instead (———, ***, ===).
+// With none, the tags start at the first tag or numbered choice line, so they never show in the story or go unread.
+const RULE = /(?:^|\n)\s*(?:-{3,}|[—─━]{2,}|\*{3,}|={3,})\s*(?:\n|$)/;
+const TAG_START = /\n\s*(?:\[(?:등장|맡음|목표|떠남|단계\s*완료|끝남|실패|호감|명성|성장|단련|HP|골드|얻음|잃음|정함|대화|판정|전투|이동|안\s*됨|말투)\s*[:：\]]|[1-3]\s*[.)]\s)/;
+export const splitTail = (text: string): [string, string] => {
+  const rule = text.match(RULE);
+  if (rule && rule.index !== undefined) return [text.slice(0, rule.index), text.slice(rule.index + rule[0].length)];
+  const at = text.search(TAG_START);
+  return at < 0 ? [text, ''] : [text.slice(0, at), text.slice(at + 1)];
+};
 const signed = (s = '') => Number(s.replace(/[^\d+-]/g, '')) || 0;
 // A choice's own tags: the place it goes to, whom it speaks to, whom it fights.
 export const choiceOf = (line: string) => {
@@ -32,17 +42,23 @@ const readTags = (tail: string, data: any, seen: string[]) => {
   data.focusGoal = (tagsOf(tail, '목표')[0]?.[0] || '').trim().slice(0, 80);
   // A companion leaving the hero is the writer's call too ([떠남: 이름]); the game no longer sends one home on its own.
   data.leaves = tagsOf(tail, '떠남').map(t => t[0]).filter(Boolean);
+  // A roll's outcome the writer brought back this scene ([돌아옴: 그 일], G13): it no longer waits in comingBack.
+  data.echoed = tagsOf(tail, '돌아옴').map(t => t[0]).filter(Boolean);
+  // Someone coming along with the hero is the writer's call too ([함께: 이름], "| 계속" for good), in a scene or mid-talk (G10).
+  data.comesAlong = tagsOf(tail, '함께').map(([name = '', how = '']) => ({ name, stays: how.startsWith('계속') })).filter(x => x.name);
   data.failedQuests = tagsOf(tail, '실패').map(t => t[0]).filter(Boolean);
   // A first meeting is the bookkeeper's record (who was met); how anyone's goodwill moved is the writer's (no first impression: a first meeting starts at 0, user 2026-11-27).
   const moved = tagsOf(tail, '호감').map(([name = '', by = '', because = '']) => ({ name, by: signed(by), because })).filter(x => x.name);
   // Whom the hero met is who the writer put in front of them (seen); the bookkeeper only words a new one's relation.
-  const worded = (Array.isArray(data.relationshipUpdates) ? data.relationshipUpdates : []).filter((u: any) => u?.met === true && typeof u.name === 'string');
+  // How the hero and someone stand is the writer's [관계: 이름 | 말] (G2, G22); the bookkeeper no longer words it.
+  const related = tagsOf(tail, '관계').map(([name = '', word = '']) => ({ name, word: word.slice(0, 20) })).filter(x => x.name && x.word);
   // A change, not a value: given as affection, the game (turn.ts) never added it, and 에드리아 stayed 0 after +5 and +3 (5th test).
-  const met = [...new Set(seen.filter(Boolean))].map(name => ({ name, met: true, relation: String(worded.find((u: any) => u.name === name)?.relation || ''), affectionChange: moved.find(m => m.name === name)?.by || 0, because: moved.find(m => m.name === name)?.because || '' }));
-  data.relationshipUpdates = [...met, ...moved.filter(m => m.by && !met.some((u: any) => u.name === m.name)).map(m => ({ name: m.name, met: false, affectionChange: m.by, because: m.because }))];
+  const met = [...new Set(seen.filter(Boolean))].map(name => ({ name, met: true, relation: related.find(r => r.name === name)?.word || '', affectionChange: moved.find(m => m.name === name)?.by || 0, because: moved.find(m => m.name === name)?.because || '' }));
+  const others = [...new Set([...moved.filter(m => m.by).map(m => m.name), ...related.map(r => r.name)])].filter(n => !met.some((u: any) => u.name === n));
+  data.relationshipUpdates = [...met, ...others.map(n => { const m = moved.find(x => x.name === n); return { name: n, met: false, affectionChange: m?.by || 0, because: m?.because || '', ...(related.some(r => r.name === n) ? { relation: related.find(r => r.name === n)!.word } : {}) }; })];
   data.reputationDelta = tagsOf(tail, '명성').reduce((t, [v]) => t + signed(v), 0);
   data.addQuests = tagsOf(tail, '맡음').map(([text = '', giver = '']) => ({ text, giver })).filter(q => q.text);
-  data.xpGain = XP[tagsOf(tail, '성장')[0]?.[0] || ''] || '';
+  data.xpGain = XP[(tagsOf(tail, '성장')[0]?.[0] || '').replace(/\(.*$/, '').replace(/\s/g, '')] || '';
   data.trained = tagsOf(tail, '단련').map(t => t[0].replace(/\(.*$/, '').trim()).filter(Boolean).slice(0, 2);
   data.hpDelta = tagsOf(tail, 'HP').reduce((t, [v]) => t + signed(v), 0);
   // Money and things are the writer's too: the game adds the gold up (goldOf caps it) and grades the items.
@@ -65,15 +81,18 @@ const answeredByTag = (tail: string, data: any) => {
 type Ctx ={ body: GmBody; state: GmState; data: any; prewritten: string; mode: string; partner: string };
 // The writers know an unmet person only by their look (route.ts); inside the tags under "---" the look is turned back into
 // the name, so [등장], [호감], [상대] reach the real person. The choice words keep the look the player reads.
+// Only the tags that name a person: a look inside a step's line or a goal ("경비병", "항구 관리인") stays, or the line no longer
+// matches the path or the goal it names.
+const NAME_TAGS = /^\[(?:등장|호감|상대|대화|전투|떠남|이동|맡음|대화\s*끝)/;
 const namedTags = (tail: string, state: GmState) => {
   const looks = (Array.isArray(state.npcProfiles) ? state.npcProfiles : []).flatMap((p: { name?: unknown; heroCalls?: unknown }) => typeof p?.heroCalls === 'string' && p.heroCalls && typeof p.name === 'string' ? [[p.heroCalls, p.name] as [string, string]] : []);
-  return looks.length ? tail.replace(/\[[^\]]*\]/g, tag => looks.reduce((t, [look, name]) => t.split(look).join(name), tag)) : tail;
+  return looks.length ? tail.replace(/\[[^\]]*\]/g, tag => NAME_TAGS.test(tag) ? looks.reduce((t, [look, name]) => t.split(look).join(name), tag) : tag) : tail;
 };
 export function readWritten(c: Ctx) {
   const { prewritten, mode, partner, data, state, body } = c;
   let talkWritten = false;
   if (prewritten && mode === 'talk') {
-    const [said, tail0 = '']: string[] = prewritten.split(/(?:^|\n)\s*-{3,}\s*(?:\n|$)/), tail = namedTags(tail0, state);
+    const [said, tail0] = splitTail(prewritten), tail = namedTags(tail0, state);
     let gestureW = '';
     const asides: string[] = [];
     const lines = said.split('\n').map(l => l.trim()).filter(Boolean).map((l, i) => {
@@ -93,7 +112,7 @@ export function readWritten(c: Ctx) {
     const clue = asideClue(partner, asides, Array.isArray(state.inventory) ? state.inventory.filter((n: unknown): n is string => typeof n === 'string') : []);
     data.howKnown = clue?.text || ''; data.knownItem = clue?.item || '';
     const [act = '', ...rest] = (end?.[1] || '').split('|');
-    data.endTalk = !!end; data.nextAction = act.trim(); data.joins = rest.some(p => p.trim() === '함께'); data.task = rest.map(p => p.trim()).find(p => p && p !== '함께' && !FOREIGN_SCRIPT.test(p))?.slice(0, 60) || '';
+    data.endTalk = !!end; data.nextAction = act.trim(); data.joins = rest.some(p => p.trim().startsWith('함께')); data.task = rest.map(p => p.trim()).find(p => p && !p.startsWith('함께') && !FOREIGN_SCRIPT.test(p))?.slice(0, 60) || '';
     const read = tail.split('\n').map(l => l.match(/^\s*\d\s*[.)]\s*(.+)$/)?.[1] || '').filter(Boolean).slice(0, 3).map(l => choiceOf(l)).map(c => ({ ...c, do: c.do.replace(/^["“”'「『]+|["“”'」』]+$/g, '').trim() })).filter(c => c.do);
     const numbered = read.map(c => c.do);
     data.choices = end ? [] : numbered;
@@ -107,7 +126,7 @@ export function readWritten(c: Ctx) {
     data.afterChoices = end ? numbered.filter(l => !FOREIGN_SCRIPT.test(l)) : [];
   }
   if (prewritten && !mode) {
-    const [story, tail0 = '']: string[] = prewritten.split(/(?:^|\n)\s*-{3,}\s*(?:\n|$)/), tail = namedTags(tail0, state);
+    const [story, tail0] = splitTail(prewritten), tail = namedTags(tail0, state);
     data.text = story.trim();
     // The writer says whether the goal's step happened in what it wrote (prompt-writer.ts); a redraw carries no tag.
     data.stepDone = stepsSaid(tail);
@@ -120,7 +139,7 @@ export function readWritten(c: Ctx) {
     data.ambush = data.text ? ownTag(tail, '전투')[0] || '' : '';
     data.check = null;
     // The scene reached a conversation: the talk window takes it over with that person (only someone the game knows).
-    const talkName = tail.match(/\[대화:\s*([^\]|]+)/)?.[1].trim() || '';
+    const talkName = tail.match(/\[대화\s*[:：]\s*([^\]|]+)/)?.[1].trim() || '';
     // Someone the hero hasn't met is written by their look (heroCalls), so the scene and the tag may carry "떠돌이 약초사" for 엘로이즈.
     const profiles: { name?: unknown; inScene?: unknown; heroCalls?: unknown }[] = Array.isArray(state.npcProfiles) ? state.npcProfiles : [];
     const shownLook = (p: { heroCalls?: unknown }) => { const look = String(p?.heroCalls || ''); return look && story.includes(look) ? look : ''; };
@@ -130,10 +149,10 @@ export function readWritten(c: Ctx) {
       .filter((n: string) => n.length >= 1 && !(Array.isArray(state.party) ? state.party : []).includes(n));
     // A one-letter name (넬) counts only when exact; partial matches need two letters so 넬 isn't read into another name.
     // Only someone with a name in this world is talked to (user 2026-11-27: no nameless people); anyone else leaves no talk.
-    data.talkTo = !talkName ? '' : talkable.find((n: string) => n === talkName) || talkable.find((n: string) => n === byLook) || (talkName.length < 2 ? '' : talkable.find((n: string) => n.length >= 2 && (talkName.includes(n) || n.includes(talkName)))) || '';
+    data.talkTo = !talkName ? '' : talkable.find((n: string) => n === talkName) || talkable.find((n: string) => n === byLook) || ''; // G36: as written, no partial match
     if (data.talkTo) data.choices = [];
     readTags(tail, data, [...data.presentNpcs, data.talkTo]);
-    const roll = body.diceResult || data.talkTo ? null : tail.match(/\[판정:\s*([^\]]+)\]/);
+    const roll = body.diceResult || data.talkTo ? null : tail.match(/\[판정\s*[:：]\s*([^\]]+)\]/);
     if (roll) {
       const [ab = '', dcPart = '', ...more]: string[] = roll[1].split('|').map((x: string) => x.trim());
       // The impact field (전투/이후/최종보스) may sit anywhere after the weight.
@@ -154,6 +173,6 @@ export function readWritten(c: Ctx) {
     }
   }
   // A fight's opening is the writer's too (user 2026-12-01); its numbers stay the game's, so only the prose is taken.
-  if (prewritten && mode === 'combat') data.text = prewritten.split(/(?:^|\n)\s*-{3,}/)[0].trim().slice(0, 1500);
+  if (prewritten && mode === 'combat') data.text = splitTail(prewritten)[0].trim().slice(0, 1500);
   return talkWritten;
 }

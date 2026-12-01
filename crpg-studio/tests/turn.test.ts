@@ -7,9 +7,9 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { applyReply, type TurnContext } from '../app/_lib/game/turn';
-import { registerFor, type Register, NPC_LOOKS, withRealm, withSettled, renamePlaces, metNames, foundHere, routeFor, bestGear, growStats, heroFits, relationOf, spendStat, growthFields, playerPower, fightOdds, foeCombat, gmGoal, storyStatus, preparedGoal, offerableJobs, currentGoalOf, guideOf, personalStories, joinTemp, playerActs, dismissTemps, maxHpOf, refitHp, storyFoes, writerFoes, storyProgress, withStory, finalBoss, finaleQuest, bossPlace, foeLevel, defaultMapGenre, npcWhereabouts, goalPath, mapRoute, reachablePins, asideClue, questWeight, applyQuests, questsOf, checkDc, impactOf, fightEdge, storyFight, sellJunk, junkOf, rollOutcome, type Game, type Session, chaptersOpen, promptUpToAct, regionQuestsOf, regionOpen, bossOpen, storyPointsOf, alikeQuest, gritOf, maxManaOf, autoBattleStep, finisherOf, defeatCost, passedBy, joinNeed, withXp, beatNamed, blankQuote } from '../app/_lib/game/core';
+import { registerFor, type Register, NPC_LOOKS, withRealm, withSettled, renamePlaces, metNames, foundHere, routeFor, bestGear, growStats, heroFits, relationOf, spendStat, growthFields, playerPower, fightOdds, foeCombat, gmGoal, storyStatus, preparedGoal, offerableJobs, currentGoalOf, guideOf, personalStories, joinTemp, playerActs, dismissTemps, maxHpOf, refitHp, storyFoes, writerFoes, storyProgress, withStory, finalBoss, finaleQuest, bossPlace, foeLevel, defaultMapGenre, npcWhereabouts, goalPath, mapRoute, reachablePins, asideClue, questWeight, applyQuests, questsOf, checkDc, impactOf, fightEdge, storyFights, sellJunk, junkOf, rollOutcome, type Game, type Session, chaptersOpen, promptUpToAct, regionQuestsOf, bossOpen, storyPointsOf, alikeQuest, gritOf, maxManaOf, autoBattleStep, finisherOf, defeatCost, passedBy, joinNeed, withXp, beatNamed, blankQuote } from '../app/_lib/game/core';
 import { knownName } from '../app/api/gm/_lib/speech';
-import { takeSettled } from '../app/api/gm/_lib/parse';
+import { takeSettled, splitTail } from '../app/api/gm/_lib/parse';
 import { alignEngineRules, DEATH_RULE } from '../app/_lib/engine-rules';
 import { readWritten } from '../app/api/gm/_lib/parse';
 import { goldOf } from '../app/api/gm/_lib/checks';
@@ -74,7 +74,8 @@ test('whereabouts come from the story data', () => {
   // A step that has someone act on the spot calls them there: the cart is handed to 오틸리에 at 사레타, not at 상인 주거지
   // where she lives (the arrival scene had no one to hand it to, and her line was lost, 4th test 2026-11-27).
   const cart = { quests: ['기사단의 세금 마차를 사레타까지 호송하기'], delivered: [goalPath(g, '기사단의 세금 마차를 사레타까지 호송하기')[0].split(' → ')[1]], log: ['시스템: 새 목표 — 기사단의 세금 마차를 사레타까지 호송하기'] } as unknown as Session;
-  assert.equal(npcWhereabouts(g, cart)['오틸리에 마른'], '사레타');
+  // The writer brings her where the step is ([등장]); a step no longer moves people on its own (G4, 2026-12-01).
+  assert.equal(npcWhereabouts(g, cart)['오틸리에 마른'], '상인 주거지');
   assert.equal(at['오틸리에 마른'], '상인 주거지');
   // Where someone was last seen holds (6th playtest: 에드리아, met in a talk at 7번 부두, went back home in the choices).
   assert.equal(npcWhereabouts(g, { log: [], npcSeen: { '에드리아 하르트': '7번 부두' } } as unknown as Session)['에드리아 하르트'], '7번 부두');
@@ -90,7 +91,6 @@ test('story chapters open by progress or by the main story, whichever is further
   const g = { ...games[0], wizardMain: '잿빛 문장의 기사' } as Game, at = (pts: number) => ({ log: [], storyPoints: pts } as unknown as Session);
   assert.deepEqual([0, 9, 18, 27, 36].map(p => chaptersOpen(g, at(p))), [0, 1, 2, 3, 4]);
   const sanctum = regionQuestsOf(g).find(r => r.id === 'w-abyss-sanctum')!;
-  assert.deepEqual([regionOpen(g, at(9), sanctum), regionOpen(g, at(18), sanctum)], [false, true]);
   const lines = (n: number) => promptUpToAct(g.prompt || '', n).split('\n').filter(l => /^\s*-\s*\d막/.test(l) && !l.endsWith('진행 중.')).length;
   assert.equal(lines(chaptersOpen(g, at(36))), 4, 'at 100% the writer sees the whole story');
   // Along the main story a chapter opens when its last step is done, well before its quarter of progress (6 points = 17%).
@@ -120,7 +120,7 @@ test('a job the writer gives is a prepared job or its own errand, never dropped'
   assert.equal(preparedGoal(g, exam, patrol, [q]), patrol, 'closed in the same talk: it comes');
   assert.equal(preparedGoal(g, s, '성채 지하 냉실'), '레지나를 도와 성채 살림 거들기', 'a named story starts at its first step');
   assert.equal(preparedGoal(g, s, '신전의 비밀 지키기'), '신전의 비밀 지키기', 'the writer\x27s own errand stays as written, not swapped for a story');
-  assert.equal(preparedGoal(g, s, '북문 밖 늑대 무리 쫓아내기'), '북문 밖 굶주린 늑대 무리 쫓아내기', 'a prepared step in other words keeps its own wording');
+  assert.equal(preparedGoal(g, s, '북문 밖 늑대 무리 쫓아내기'), '북문 밖 늑대 무리 쫓아내기', 'in other words it is the writer\'s own errand: the game no longer guesses (G3)');
 });
 
 test('goal path marks the beats the writer said happened, in order, and keeps place and action for the rest', () => {
@@ -132,11 +132,12 @@ test('goal path marks the beats the writer said happened, in order, and keeps pl
   assert.equal(path([]).filter(x => x.startsWith('이미 일어남:')).length, 0, 'a fight in the log alone marks nothing: the writer says what happened');
   assert.deepEqual(path(beats.slice(0, 2)).map(x => x.startsWith('이미 일어남:')), [true, true, false]);
   assert.match(path(beats.slice(0, 2))[2], /^북문 초소에서 에드리아 하르트.* → 에드리아가 늑대를 쫓아낸/);
-  assert.equal(path([beats[1]]).filter(x => x.startsWith('이미 일어남:')).length, 0, 'in order: the second told before the first does not count yet');
+  // Each beat by itself: an unmarked first beat no longer hides a second one the writer marked (권민재, 2026-12-01).
+  assert.deepEqual(path([beats[1]]).map(x => x.startsWith('이미 일어남:')), [false, true, false]);
   assert.ok(path(beats).every(x => x.startsWith('이미 일어남:')));
   // [단계 완료: 그 줄] names the beat; a bare one is the current goal's next.
   const s = { ...base, delivered: [] } as Session;
-  assert.equal(beatNamed(g, s, '')?.then, beats[0]);
+  assert.equal(beatNamed(g, s, ''), undefined, 'a bare mark names nothing: the game does not pick the beat (G3)');
   assert.equal(beatNamed(g, s, goalPath(g, q)[1])?.then, beats[1]);
   assert.equal(beatNamed(g, s, '아무 상관 없는 일'), undefined);
 });
@@ -245,15 +246,6 @@ test('the boss story line opens the final boss; other goals fill the bar', () =>
   const r2 = run({ ...t0, session: late, data: { ...t0.data, finalGoalCompleted: true } });
   assert.notEqual(r2.session.goalCompleted, true);
 });
-test('a foe met on a move blocks the way only after the arrival scene', () => {
-  const t0 = turns.find(x => x.name.includes('다이어울프'));
-  assert.ok(t0, 'fixture missing');
-  const met = { npc: '굶주린 늑대 무리', monster: true, level: 2, lead: '그림우드에 들어서자' };
-  const r = run({ ...t0, session: { ...structuredClone(t0.session), ambushNext: met }, data: { ...t0.data, ambush: '' } });
-  assert.deepEqual(r.session.threat, met);
-  assert.equal(r.session.ambushNext, undefined);
-  assert.ok(r.session.log[r.session.log.length - 1].startsWith('시스템: 습격! 굶주린 늑대 무리'));
-});
 // Once the way is open the boss waits at its place and comes out when the player is there (user, 2026-11-16: "자연스럽게 최종 보스 위치로 가게").
 test('the final boss waits at its place once its story line is done', () => {
   const t0 = turns.find(x => x.name.includes('다이어울프'));
@@ -272,7 +264,7 @@ test('the final boss waits at its place once its story line is done', () => {
   const at = { ...s0, mapId: pin.mapId, pinId: pin.pinId, scenePlace: undefined };
   assert.equal(turn(at).session.threat?.npc, undefined, 'the game brought the boss out by itself on arrival');
   const done = { ...at, log: [...at.log, ...doneLines(line.map(st => st.q))], quests: [] as string[] };
-  assert.equal(storyFight(g, done)?.foe, finalBoss(g), 'the scene is told the boss waits here');
+  assert.equal(storyFights(g, done)[0]?.foe, finalBoss(g), 'the scene is told the boss waits here');
   const there = run({ ...t0, session: done, data: { ...t0.data, ambush: finalBoss(g)!, completedQuests: [] } });
   assert.equal(there.session.threat?.npc, finalBoss(g));
   assert.ok(there.session.log.some(l => l.startsWith('시스템: 최종 보스 ')));
@@ -307,11 +299,11 @@ test('a beat the writer was not told does not count, and the director sees where
     log: ['시스템: 새 목표 — ' + tower, '전투: 승리 — 해골 병사를 쓰러뜨렸다', '플레이어: 편지를 보낸다', 'GM: 【회색 탑 폐허 · 낮】 순찰병에게 편지를 맡긴다.'] };
   const left = (s: Session) => goalPath(g, tower, s).filter(x => !x.startsWith('이미')).length;
   assert.equal(left(s0), 3, 'a fight and a scene there, untold, are nothing yet');
-  const due = beatNamed(g, s0, '');
+  const due = beatNamed(g, s0, nextLine(g, s0));
   assert.equal(due?.do, 'defeat', 'a fight in the log is not the beat: the writer says when it happened');
-  const won = { ...s0, delivered: [due!.then] }, search = beatNamed(g, won, '');
+  const won = { ...s0, delivered: [due!.then] }, search = beatNamed(g, won, nextLine(g, won));
   assert.equal(search?.do, 'search');
-  const res = applyReply(g, { ...won, log: [...won.log, '플레이어: 벽을 살핀다'] }, { text: '【회색 탑 폐허 · 낮】 벽에서 옛 맹세문이 드러난다.', choices: [], stepDone: true }, '벽을 살핀다').session;
+  const res = applyReply(g, { ...won, log: [...won.log, '플레이어: 벽을 살핀다'] }, { text: '【회색 탑 폐허 · 낮】 벽에서 옛 맹세문이 드러난다.', choices: [], stepDone: [nextLine(g, won)] }, '벽을 살핀다').session;
   assert.deepEqual(res.delivered, [due!.then, search!.then], 'the writer said it: delivered');
   assert.deepEqual(applyReply(g, { ...won, log: [...won.log, '플레이어: 벽을 살핀다'] }, { text: '【회색 탑 폐허 · 낮】 벽을 살폈지만 아무것도 없다.', choices: [], stepDone: [] }, '벽을 살핀다').session.delivered, [due!.then], 'not said: not counted');
   assert.equal(left(res), 1);
@@ -333,9 +325,9 @@ test('a search inside the city the hero stands in is due once they walk there, t
   // The player walks there (routeFor); nothing takes them there on its own (toBeatPlace pulled every action to it, removed 2026-11-23).
   const there = { ...s0, scenePlace: routeFor(g, s0, '파도의 성소로 가서 옛 기록을 찾는다.')!.place! };
   assert.equal(there.scenePlace, '파도의 성소');
-  const due = beatNamed(g, there, '');
+  const due = beatNamed(g, there, nextLine(g, there));
   assert.equal(due?.do, 'search');
-  const res = applyReply(g, there, { text: '【사레타 · 낮】 사제가 성소 안쪽의 옛 기록을 펼친다.', choices: [], stepDone: true }, '사제에게 문장이 지워진 까닭을 묻는다').session;
+  const res = applyReply(g, there, { text: '【사레타 · 낮】 사제가 성소 안쪽의 옛 기록을 펼친다.', choices: [], stepDone: [nextLine(g, there)] }, '사제에게 문장이 지워진 까닭을 묻는다').session;
   assert.deepEqual(res.delivered, [due!.then], 'the writer heading it 【사레타】 does not undo what the game handed over');
   assert.equal(goalPath(g, goal, res).filter(x => !x.startsWith('이미')).length, 2, 'the 관측소 and 7번 부두 steps are left');
   assert.deepEqual(foundHere(g, there), [], 'nothing found here yet');
@@ -366,7 +358,7 @@ test('a search at the place just reached: the bookkeeper reads whether the arriv
   const scene = { text: '【파도의 성소 · 낮】 사제에게 옛 기록을 청해 함께 서고를 뒤진다.', choices: [] };
   const no = applyReply(g, there, { ...scene, stepDone: [] }, move).session;
   assert.deepEqual(no.delivered, [], 'arrived only: not found');
-  const yes = applyReply(g, there, { ...scene, stepDone: true }, move).session, then = beatNamed(g, there, '')!.then;
+  const yes = applyReply(g, there, { ...scene, stepDone: [nextLine(g, there)] }, move).session, then = beatNamed(g, there, nextLine(g, there))!.then;
   assert.deepEqual(yes.delivered, [then]);
   assert.ok(!yes.log.some(l => l.startsWith('시스템: 찾아낸 것')), 'told once, by the writer: no line of its own');
   assert.deepEqual([yes.savePoint, no.savePoint], [true, undefined], 'a step done is the next save point');
@@ -380,12 +372,12 @@ test('an arrival step counts only when the bookkeeper reads it happened', () => 
   const map = (g.maps || []).find(m => m.pins.some(p => p.name === '사레타'))!, pin = map.pins.find(p => p.name === '사레타')!;
   const there = { ...structuredClone(t0.session), mode: undefined, talkNpc: undefined, mapId: map.id, pinId: pin.id, scenePlace: undefined, quests: [goal], focus: goal, task: undefined, delivered: [] as string[],
     log: ['시스템: 새 목표 — ' + goal, '전투: 승리 — 고블린 약탈대를 쓰러뜨렸다', '플레이어: 마차를 끌고 사레타로 들어간다'] };
-  there.delivered = [beatNamed(g, there, '')!.then];
-  const beat = beatNamed(g, there, '')!;
+  there.delivered = [beatNamed(g, there, nextLine(g, there))!.then];
+  const beat = beatNamed(g, there, nextLine(g, there))!;
   assert.equal(beat.do, 'reach', 'the fight told, the arrival is next');
   const scene = { text: '【사레타 · 아침】 마차를 넘겨받을 사람은 보이지 않습니다.', choices: [] };
   assert.deepEqual(applyReply(g, there, { ...scene, stepDone: [] }, '마차를 끌고 사레타로 들어간다').session.delivered, there.delivered, 'arrived, nothing said: not counted');
-  assert.deepEqual(applyReply(g, there, { ...scene, stepDone: true }, '마차를 끌고 사레타로 들어간다').session.delivered, [...there.delivered, beat.then]);
+  assert.deepEqual(applyReply(g, there, { ...scene, stepDone: [nextLine(g, there)] }, '마차를 끌고 사레타로 들어간다').session.delivered, [...there.delivered, beat.then]);
 });
 test('one place decides a move: walks in town, pins with the spot, refusals, and the heading follows (진흙 골목 stall, 2026-11-20)', () => {
   const t0 = turns.find(x => x.name.includes('다이어울프'))!, g = gameOf(t0.gameId);
@@ -497,9 +489,11 @@ test("what a scene or talk did is the writer's tags, not the bookkeeper's readin
   assert.deepEqual(scene.goes, [{ do: '진흙 골목으로 가서 핍을 찾는다', to: '진흙 골목', talk: '핍', fight: '' }, { do: '늑대에게 덤빈다', to: '', talk: '', fight: '늑대' }, { do: '쪽지를 읽는다', to: '', talk: '', fight: '' }]);
   assert.deepEqual(scene.addQuests, [{ text: '쪽지 주인 찾기', giver: '핍' }]);
   assert.deepEqual([scene.completedQuests, scene.reputationDelta, scene.xpGain, scene.trained, scene.hpDelta], [['창고 지키기'], 30, 'deed', ['agility'], -4]);
-  assert.deepEqual(scene.relationshipUpdates, [{ name: '카시아', met: true, relation: '장물아비', affectionChange: 0, because: '' }, { name: '핍', met: false, affectionChange: 5, because: '약속을 지키는 사람' }], 'who was met is kept; goodwill is the tag');
+  assert.deepEqual(scene.relationshipUpdates, [{ name: '카시아', met: true, relation: '', affectionChange: 0, because: '' }, { name: '핍', met: false, affectionChange: 5, because: '약속을 지키는 사람' }], 'who was met is kept; goodwill is the tag');
   assert.deepEqual(read('【진흙 골목 · 밤】 카시아가 웃습니다.\n---\n[등장: 카시아]\n1. 떠난다\n[호감: 카시아 | +5 | 약속을 지킴]', '').relationshipUpdates, [{ name: '카시아', met: true, relation: '', affectionChange: 5, because: '약속을 지킴' }], 'the person in front is moved as a change, which the game adds (에드리아 stayed 0, 5th test)');
   const quiet = read('【진흙 골목 · 밤】 비가 옵니다.\n---\n1. 기다린다', '');
+  // The relation word is the writer's [관계] (G22): the bookkeeper's 장물아비 above is not taken.
+  assert.equal((read('【진흙 골목 · 밤】 카시아가 웃습니다.\n---\n[등장: 카시아]\n[관계: 카시아 | 장물아비]', '').relationshipUpdates as { relation: string }[])[0].relation, '장물아비');
   assert.deepEqual([quiet.completedQuests, quiet.addQuests, quiet.reputationDelta, quiet.xpGain, quiet.hpDelta, quiet.relationshipUpdates], [[], [], 0, '', 0, []], 'no tag, nothing happened');
   const hit = read('【숲 · 밤】 늑대가 덤벼듭니다.\n---\n[전투: 늑대]', '', { ambush: '곰', presentNpcs: ['핍'] });
   assert.deepEqual([hit.ambush, hit.presentNpcs, quiet.presentNpcs], ['늑대', [], []], 'what attacks and who is here are the writer tags');
@@ -789,6 +783,8 @@ test('beta dashboard: stuck after 10 turns on one goal, gone after 24h, bugs fro
 });
 
 // The 2026-11-19 alpha playtest (100 turns), replayed from its own recorded turns.
+// The line the writer names when it marks the current goal's next beat (a bare [단계 완료] names nothing since G3).
+const nextLine = (g: Game, s: Session) => goalPath(g, currentGoalOf(s), s).find(x => !x.startsWith('이미 일어남:'))!.replace(/ \(지면: .*\)$/, '');
 const playtest = (n: string) => { const x = turns.find(t => t.name.includes(n)); assert.ok(x, `fixture missing: ${n}`); return x!; };
 const replay = (x: Turn, s = x.session) => applyReply(gameOf(x.gameId), structuredClone(s), structuredClone(x.data), x.message, x.ctx || {});
 
@@ -823,11 +819,11 @@ test('playtest 1119: a decision is the scene writer job to offer and to mark don
   assert.equal(own.choiceDest?.['왕궁으로 가서 테오도라에게 원본을 넘긴다.'], '왕궁', 'and where it read each goes');
   // Picking it counts when the bookkeeper reads the scene as that decision (stepDone), not by the option's words (user 2026-11-26).
   // The decision counts when the writer marks it ([단계 완료]), and the goal closes only by its [끝남] (user 2026-12-01).
-  const picked = applyReply(g, structuredClone(r), { text: '【그림우드 · 낮】 당신이 결정을 내립니다.', choices: ['숲을 나선다'], stepDone: true }, '결정한다').session;
+  const picked = applyReply(g, structuredClone(r), { text: '【그림우드 · 낮】 당신이 결정을 내립니다.', choices: ['숲을 나선다'], stepDone: [nextLine(g, r)] }, '결정한다').session;
   assert.equal((picked.delivered || []).length, (r.delivered || []).length + 1, 'the decision the writer marked is told');
   assert.ok(!picked.log.some(l => l.startsWith('시스템: 목표 완료 — ' + q)), 'no goal closes without [끝남]');
   const tower = playtest('in 회색 탑');
-  assert.equal(storyFight(g, tower.session)?.foe, '심연의 사도 광신도', 'the next step\'s fight waits in the tower');
+  assert.ok(storyFights(g, tower.session).some(f => f.foe === '심연의 사도 광신도'), 'the next step\'s fight waits in the tower');
   // It comes when the bookkeeper reads it attack (ambush), not by the place name (user 2026-11-26).
   const quiet = applyReply(g, structuredClone(tower.session), { text: '【회색 탑 폐허 · 밤】 바람이 분다.', choices: ['안으로 들어간다'] }, '주위를 살핀다').session;
   assert.equal(quiet.threat, undefined, 'the game sets no fight of its own');
@@ -850,12 +846,11 @@ test('playtest 1119: a won fight closes no goal by itself; the writer does in th
   assert.ok(after.log.some(l => l.startsWith('시스템: 목표 완료 — ' + goal)), 'the writer closes it');
 });
 
-test('playtest 1119: the story\'s fight gives the hero a few actions after they flee it', () => {
+// Whether the foe comes after the fleeing hero is the writer's (user 2026-12-01): the game no longer holds it back.
+test('playtest 1119: the story\'s fight stays told after the hero flees it', () => {
   const tower = playtest('in 회색 탑'), g = gameOf(tower.gameId), foe = '심연의 사도 광신도';
   const fled = { ...tower.session, log: [...tower.session.log, `시스템: 도망 성공 — ${foe}에게서 벗어났습니다.`] };
-  assert.equal(storyFight(g, fled), undefined, 'not straight back');
-  const later = { ...fled, log: [...fled.log, '플레이어: 숨을 고른다', '플레이어: 주위를 살핀다', '플레이어: 다시 안으로 들어간다'] };
-  assert.equal(storyFight(g, later)?.foe, foe, 'it waits for them to come back');
+  assert.ok(storyFights(g, fled).some(f => f.foe === foe), 'the writer still knows it');
 });
 
 test('inventory clean-up sells unworn gear by grade, never tools, potions or the prologue ring', () => {
@@ -898,7 +893,8 @@ test('playtest 1120: relations', () => {
   const t0 = turns.find(x => x.name.includes('다이어울프'))!, g = gameOf(t0.gameId);
   const r = { id: 'x', name: '에드리아 하르트', relation: '초면', affection: 30 };
   assert.equal(relationOf(g, [], r), '지인', 'met before: no longer 초면');
-  assert.equal(relationOf(g, [], { ...r, affection: 45 }), '친구');
+  assert.equal(relationOf(g, [], { ...r, affection: 45 }), '지인', 'goodwill no longer rewrites the word (G2)');
+  assert.equal(relationOf(g, [], { ...r, relation: '의뢰인' }), '의뢰인', 'the writer\'s word stays');
   assert.equal(relationOf(g, ['에드리아 하르트'], r), '동료');
 });
 test('a met person is one the hero met, and a job taken in a talk is a goal', () => {
@@ -917,11 +913,12 @@ test('playtest 1120b: the escort fight is told, income named in the deal, gear s
   const goal = '기사단의 세금 마차를 사레타까지 호송하기';
   const map = (g.maps || []).find(m => m.pins.some(p => p.name === '사레타'))!, pin = map.pins.find(p => p.name === '사레타')!;
   const s0 = { ...structuredClone(t0.session), mode: undefined, talkNpc: undefined, threat: undefined, mapId: map.id, pinId: pin.id, scenePlace: undefined, quests: [goal], focus: goal, focusAt: 0, task: undefined, delivered: [] as string[], characterGold: 100, log: ['시스템: 새 목표 — ' + goal] } as Session;
-  assert.equal(storyFight(g, s0)?.foe, '고블린 약탈대', 'the escort fight is told to the scene AI wherever the hero is');
+  assert.ok(storyFights(g, s0).some(f => f.foe === '고블린 약탈대'), 'the escort fight is told to the scene AI wherever the hero is');
   const town = applyReply(g, structuredClone(s0), { text: '【사레타 · 낮】 고블린들이 마차를 덮친다.', choices: [], ambush: '고블린 약탈대' }, '마차를 지킨다').session;
   assert.equal(town.threat?.npc, '고블린 약탈대', 'the story foe the bookkeeper read comes in a town too');
-  const won = { ...s0, log: [...s0.log, '전투: 승리 — 고블린 약탈대를 쓰러뜨렸다'] };
-  assert.equal(storyFight(g, won), undefined);
+  // Once the writer marks the fight done it is no longer told (the game doesn't read the win from the log).
+  const won = { ...s0, delivered: [storyFights(g, s0).find(f => f.foe === '고블린 약탈대')!.then] };
+  assert.ok(!storyFights(g, won).some(f => f.foe === '고블린 약탈대'));
   const sold = applyReply(g, s0, { text: '【사레타 · 낮】 카시아가 동전을 건넨다.', goldDelta: 25, choices: [] }, '운송표 원본을 25골드에 넘긴다').session;
   assert.equal(sold.characterGold, 125, 'income the player named');
   const geared = { ...s0, equipped: { weapon: '낡은 롱소드' }, inventory: ['낡은 롱소드', '좋은 검'], itemInfo: { '낡은 롱소드': { grade: 1, kind: 'weapon' }, '좋은 검': { grade: 3, kind: 'weapon' } } } as Session;
@@ -930,9 +927,12 @@ test('playtest 1120b: the escort fight is told, income named in the deal, gear s
 test('the story duel, won or lost, goes on its own way once the writer marks it (바레나, 2026-11-20)', () => {
   const t0 = turns.find(x => x.name.includes('다이어울프'))!, g = gameOf(t0.gameId);
   const goal = '검은 돛 선장 바레나와 담판 짓기';
-  const [challenge, duel] = goalPath(g, goal).map(l => l.split(' → ')[1]);
+  const [challenge, duel] = goalPath(g, goal).map(l => l.split(' → ')[1].replace(/ \(지면: .*\)$/, ''));
+  assert.match(goalPath(g, goal)[1], /\(지면: .*배짱/, 'the writer sees the losing way too');
   const dared = { ...structuredClone(t0.session), mode: undefined, talkNpc: undefined, quests: [goal], focus: goal, delivered: [challenge, duel], log: ['시스템: 새 목표 — ' + goal] } as Session;
-  const lost = { ...dared, log: [...dared.log, '전투: 패배 — 바레나에게 쓰러져 빈사 상태가 됐다 (HP 1)'] };
+  // Which way it went is the writer's [단계 완료: 줄 | 실제로는: …] (beatNotes), not the game reading the log.
+  const lose = goalPath(g, goal)[1].match(/\(지면: (.*)\)$/)![1];
+  const lost = { ...dared, beatNotes: { [duel]: lose } };
   const told = goalPath(g, goal, lost);
   assert.ok(told.every(x => x.startsWith('이미 일어남:')) && /배짱/.test(told[1]), 'the losing way is what happened');
   const won = { ...dared, log: [...dared.log, '전투: 승리 — 바레나를 쓰러뜨렸다'] };
@@ -1069,4 +1069,43 @@ test('a potion is drunk in a fight when health runs low', () => {
   assert.ok(low.log.some(l => l.startsWith('전투: 회복 물약 사용 — ')) && !(low.inventory || []).includes('회복 물약'), 'no potion at 20% HP');
   const fine = autoBattleStep(g, { ...s, hp: max, inventory: ['회복 물약'], combat: fight });
   assert.deepEqual(fine.inventory, ['회복 물약'], 'drunk at full HP');
+});
+
+// 권민재 (2026-12-01): 장물 단속's search went another way (the hero sided with 카시아), was never marked, and the step's fight
+// never reached the writer for 70 turns. A beat is marked with what really happened, and the step's fight is told regardless.
+test('a beat that went another way is marked with what happened, and the fights after it are told', () => {
+  const t0 = turns.find(x => x.name.includes('다이어울프'))!, g = { ...gameOf(t0.gameId), wizardMain: '잿빛 문장의 기사' } as Game;
+  const q = '견습 순찰로 진흙 골목의 장물 거래 단속하기', [search] = goalPath(g, q);
+  const s0 = { ...structuredClone(t0.session), mode: undefined, talkNpc: undefined, threat: undefined, quests: [q], focus: q, delivered: [] as string[] } as Session;
+  assert.ok(storyFights(g, s0).some(f => f.foe === '뒷골목 불량배'), 'the second beat\'s fight is told while the first is open');
+  const r = applyReply(g, structuredClone(s0), { text: '【진흙 골목 · 낮】 카시아가 순순히 털어놓습니다.', choices: ['보고한다'], stepDone: [`${search} | 실제로는: 카시아가 협조해 나머지 무기를 도적에게 넘겼다고 털어놓았다`] }, '카시아에게 묻는다').session;
+  assert.match(goalPath(g, q, r)[0], /^이미 일어남: 카시아가 협조해/, 'what really happened stands as the past');
+});
+test('the tags are read without the --- line, and a person of this world may attack', () => {
+  assert.deepEqual(splitTail('본문입니다.\n[등장: 카시아]\n1. 간다'), ['본문입니다.', '[등장: 카시아]\n1. 간다']);
+  assert.deepEqual(splitTail('본문입니다.\n———\n[등장: 카시아]'), ['본문입니다.', '[등장: 카시아]']);
+  const t0 = turns.find(x => x.name.includes('다이어울프'))!, g = gameOf(t0.gameId);
+  const s0 = { ...structuredClone(t0.session), mode: undefined, talkNpc: undefined, threat: undefined } as Session;
+  const hit = applyReply(g, s0, { text: '【진흙 골목 · 밤】 카시아가 단검을 뽑아 듭니다.', choices: [], ambush: '카시아' }, '카시아를 몰아세운다').session;
+  assert.deepEqual([hit.threat?.npc, hit.threat?.monster], ['카시아', false]);
+});
+// Who comes along is the writer's [함께] in a scene too (G10): for the job followed now, or for good with "| 계속".
+test('someone the writer has come along joins from a scene, for the job or for good', () => {
+  const t0 = turns.find(x => x.name.includes('다이어울프'))!, g = gameOf(t0.gameId);
+  const s0 = { ...structuredClone(t0.session), mode: undefined, talkNpc: undefined, threat: undefined, party: [], tempParty: {} } as Session;
+  const job = applyReply(g, structuredClone(s0), { text: '【진흙 골목 · 밤】 카시아가 따라나섭니다.', choices: ['간다'], comesAlong: [{ name: '카시아', stays: false }] }, '함께 가자고 한다').session;
+  assert.deepEqual([job.party, !!job.tempParty?.['카시아']], [['카시아'], true]);
+  const good = applyReply(g, structuredClone(s0), { text: '【진흙 골목 · 밤】 카시아가 손을 내밉니다.', choices: ['간다'], comesAlong: [{ name: '카시아', stays: true }] }, '함께 가자고 한다').session;
+  assert.deepEqual([good.party, !!good.tempParty?.['카시아']], [['카시아'], false]);
+  const made = applyReply(g, structuredClone(s0), { text: '【진흙 골목 · 밤】 낯선 이가 따라옵니다.', choices: ['간다'], comesAlong: [{ name: '지어낸 사람', stays: true }] }, '함께 가자고 한다').session;
+  assert.deepEqual(made.party, [], 'only people of this world');
+});
+// After a fight the scene's own healing counts (a healer patches the hero); harm stays off, the fight's damage was counted once (G41).
+test('after a fight a healer\'s care counts, the fight\'s damage is not taken twice', () => {
+  const t0 = turns.find(x => x.name.includes('다이어울프'))!, g = gameOf(t0.gameId);
+  const s0 = { ...structuredClone(t0.session), mode: undefined, talkNpc: undefined, threat: undefined, hp: 40 } as Session;
+  const healed = applyReply(g, structuredClone(s0), { text: '【북문 초소 · 밤】 약초사가 상처를 싸맵니다.', choices: ['간다'], hpDelta: 20 }, '전투 결과: 3합의 공방 끝에 이겼습니다.').session;
+  assert.ok(healed.hp >= 60, `healed to ${healed.hp}`);
+  const echoed = applyReply(g, structuredClone(s0), { text: '【북문 초소 · 밤】 숨을 고릅니다.', choices: ['간다'], hpDelta: -30 }, '전투 결과: 3합의 공방 끝에 이겼습니다.').session;
+  assert.ok(echoed.hp >= 40, `not hurt again: ${echoed.hp}`);
 });

@@ -5,7 +5,7 @@ import path from 'path';
 import type { GmBody, GmState } from '../../_lib/game/gm-contract';
 import { fillSystem } from './_lib/prompt-fill';
 import { sceneWriter, talkWriter } from './_lib/prompt-writer';
-import { readWritten, takeSettled } from './_lib/parse';
+import { readWritten, takeSettled, splitTail } from './_lib/parse';
 import { checkReply } from './_lib/checks';
 import { VOICE_LENGTH, type NpcSheet, type Profile, npcSheets, assignVoices, voiceFor, oldSpeech } from './_lib/speech';
 
@@ -83,6 +83,7 @@ export async function POST(request: Request) {
       // A hand-written voice outranks one improvised earlier in the playthrough.
       if (speech) p.speechStyle = speech.slice(0, VOICE_LENGTH);
     }
+    if (Array.isArray(state.metPeople)) state.metPeople = state.metPeople.map((m: { name?: unknown }) => { const sh = sheets[String(m?.name || '')]; return sh ? { ...m, likes: (sh.likes || []).slice(0, 3), dislikes: (sh.dislikes || []).slice(0, 2) } : m; });
     const sheetVoices = profiles.filter(p => typeof p?.name === 'string' && sheets[p.name as string]?.speech && p.speechStyle === voiceFor(sheets[p.name as string].speech || '', Number((p as { affection?: unknown }).affection) || 0).slice(0, VOICE_LENGTH) && (p.inScene || p.inParty || p.name === partner)).map(p => ({ name: String(p.name), style: String(p.speechStyle) }));
     const voiceless = profiles.filter(p => typeof p?.name === 'string' && !String(p.speechStyle || '').trim() && (p.inScene || p.inParty || p.name === partner)).slice(0, 4);
     const fixedVoices = [...sheetVoices, ...(voiceless.length && body.phase !== 'write' ? await assignVoices(voiceless.map(p => ({ name: String(p.name), profile: String(p.profile || '') })), genreText) : [])];
@@ -101,13 +102,13 @@ export async function POST(request: Request) {
     // A redraw is the writer's choices alone; the bookkeeper still reads where each goes (the play screen keeps only that).
     const redrawn = body.reroll === true && !mode && !!prewritten;
     const early = !!String(body.prologue || '').trim() || !!String(body.initialEquipment || '').trim();
-    const wild = state.safePlace !== true || mode === 'combat' || body.debug === true;
-    const system = fillSystem({ state, mode, body, partner, playerVoice, talkTurns, lastReply, decided, combat, itemUse, early, wild, prewritten });
+    // The monster list always goes along (G5): the game no longer judges a place safe by its name.
+    const system = fillSystem({ state, mode, body, partner, playerVoice, talkTurns, lastReply, decided, combat, itemUse, early, prewritten });
     // Flags already travel deduplicated in explicitGameState; listing every map's pins only matters for the current map.
     // The message is never cut mid-JSON: older history is dropped first so the action and memory always arrive whole.
     const { flags: _flags, locations: allLocations, ...stateRest } = state;
     const { monsters: _monsters, ...stateCore } = stateRest;
-    const modelState = { ...(wild ? stateRest : stateCore), ...(body.debug === true ? { locations: Array.isArray(allLocations) ? allLocations.filter((p: { mapId?: string }) => p?.mapId === state.currentMapId).slice(0, 60) : [] } : {}) };
+    const modelState = { ...stateRest, ...(body.debug === true ? { locations: Array.isArray(allLocations) ? allLocations.filter((p: { mapId?: string }) => p?.mapId === state.currentMapId).slice(0, 60) : [] } : {}) };
     const partnerStyle = String(profiles.find(p => p?.name === partner)?.speechStyle || '');
     const keepsOldSpeech = /하오체|하게체/.test(partnerStyle);
     // The model copies what the partner said before: one old line in a save's history took 에드리아 from 2% to 30%.
@@ -157,7 +158,7 @@ export async function POST(request: Request) {
       return streamAsLooks(writer, input, 'talk-write');
     }
     if (body.phase === 'write' && (!mode || mode === 'combat')) {
-      const { writer, input } = sceneWriter({ userContent, state, body, recent, wild, early, keyFacts, storySoFar });
+      const { writer, input } = sceneWriter({ userContent, state, body, recent, early, keyFacts, storySoFar });
       return streamAsLooks(writer, input, 'scene-write');
     }
     // Luna accepts low reasoning effort (tested 2026-11-10); the player waits on these calls, so they think briefly.
@@ -174,7 +175,7 @@ export async function POST(request: Request) {
     };
     let data: ReturnType<typeof JSON.parse> = {};
     // The writer answered with a tag alone (a typed action turned down, sent somewhere, or a fight): nothing to record.
-    const tagOnly = !!prewritten && (!mode || mode === 'talk') && !prewritten.split(/(?:^|\n)\s*-{3,}\s*(?:\n|$)/)[0].trim() && /^\s*\[(안\s*됨|이동|전투)\s*[:：]/m.test(prewritten);
+    const tagOnly = !!prewritten && (!mode || mode === 'talk') && !splitTail(prewritten)[0].trim() && /^\s*\[(안\s*됨|이동|전투)\s*[:：]/m.test(prewritten);
     if (!tagOnly) {
     const response = await fetch('https://api.openai.com/v1/chat/completions', {
       method: 'POST', headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}`, 'Content-Type': 'application/json', 'x-usage-tag': mode || 'scene' },
@@ -200,7 +201,7 @@ export async function POST(request: Request) {
     if (tagOnly) return NextResponse.json({ ...(data.refused ? { refused: data.refused } : {}), ...(data.moveTo ? { moveTo: data.moveTo, meet: data.meet || '' } : {}), ...(data.fightNow ? { fightNow: data.fightNow } : {}), choices: [] });
     return NextResponse.json({ majorScene, ...(settled.length ? { settled } : {}), ...(goes ? { goes } : {}), ...(talks ? { talks } : {}), ...(fights ? { fights } : {}), ...(prewritten && Array.isArray(data.stepDone) && data.stepDone.length ? { stepDone: data.stepDone } : {}), nextAction, joins: mode === 'talk' && !!nextAction && data.joins === true, task: mode === 'talk' && !!nextAction && typeof data.task === 'string' ? data.task : '', afterChoices: Array.isArray(data.afterChoices) ? data.afterChoices : [], talkTo: !mode && !check && typeof data.talkTo === 'string' ? data.talkTo : '', setLevel: body.debug === true && Number.isInteger(data.setLevel) ? Math.max(1, Math.min(100, data.setLevel)) : 0, enemy, npcPowers, trained: check ? [] : trained, ambush: check ? '' : ambush, xpGain: check ? '' : xpGain, gesture, howKnown, line, parts, playerLine, npcVoices, ...(mode === 'talk' && data.heroRegister ? { heroRegister: data.heroRegister } : {}), endTalk: mode === 'talk' && (data.endTalk === true || talkLeft || decided), talkLeft, reputationDelta: check ? 0 : reputationDelta, goldDelta: check ? 0 : goldDelta, addQuests:check?[]:addQuests, focusGoal: check || typeof data.focusGoal !== 'string' ? '' : data.focusGoal, leaves: check || !Array.isArray(data.leaves) ? [] : data.leaves,completedQuests:check?[]:completedQuests,failedQuests:check?[]:failedQuests,relationshipUpdates: check ? [] : relationshipUpdates, choices: check ? [] : choices, presentNpcs: check ? null : presentNpcs, check, moveToPinId: check ? '' : moveToPinId, imageKey, text: String(data.text || '').slice(0, 6000), hpDelta: check ? 0 : Number.isFinite(data.hpDelta) ? Math.trunc(data.hpDelta) : 0,
       addItems: !check && Array.isArray(data.addItems) ? data.addItems.slice(0, 5) : [], removeItems: !check && Array.isArray(data.removeItems) ? data.removeItems.slice(0, 5) : [],
-      addFlags: !check && Array.isArray(data.addFlags) ? data.addFlags.slice(0, 5) : [] });
+      addFlags: !check && !prewritten && Array.isArray(data.addFlags) ? data.addFlags.slice(0, 5) : [] /* G21: with the writer's scene, the bookkeeper sets no story values */ });
   } catch (error) {
     void logError(request, 'gm', error);
     return NextResponse.json({ error: error instanceof Error ? error.message : 'GM 서버 오류' }, { status: 500 });

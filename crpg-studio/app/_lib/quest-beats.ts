@@ -1,11 +1,10 @@
-// How a quest step gets done: a short list of beats, in order, each one something the game itself can see happen.
-// The code alone decides when a beat happens (a talk with the right person, a fight won in the battle engine,
-// standing at a place, a choice clicked); the GM is only told what to narrate when it does. Nothing the GM writes,
-// flags or reports moves a main or regional quest.
+// How a quest step is prepared: a short list of beats, in order, each one a thing that can happen in the story and what it
+// brings. They are material for the scene AI (goalPath, storyFights): whether and how a beat happened is the writer's
+// [단계 완료: 줄 | 실제로는: …], and a goal closes only by its [끝남] (user 2026-12-01). The game only keeps the record.
 //   talk    the player talks with npc (talk mode), at a place if given. then: what the npc says or does. pay: gold the npc
-//           asks first; the beat waits for the player to offer it and the game takes it (core.ts dueBeat). accept: the line
-//           that carries it out, knowing only what the player has heard so far; without it the GM route writes one.
-//   defeat  the player beats foe in the battle engine, at a place if given. The game brings the foe on there.
+//           asks first (shown in the beat's line, so the writer has them ask it). accept: the line that carries it out,
+//           knowing only what the player has heard so far.
+//   defeat  the player beats foe, at a place if given. The writer brings the foe on ([전투:], storyFights); the game fights it.
 //   reach   the player is at the place. then: what they find on arriving.
 //   search  the player does something at the place (an action, not just arriving). then: what turns up.
 //   choose  the player picks one of options (shown as the choices). then: what follows, whichever was picked.
@@ -25,7 +24,7 @@ export type Beat =
 export const beatGoal = (b: Beat): string => {
   const where = 'at' in b && b.at?.length ? b.at[0] : '';
   switch (b.do) {
-    case 'talk': return `${where ? `${where}에서 ` : ''}${b.npc}${withJosa(b.npc)} 이야기하기`;
+    case 'talk': return b.pay ? `${where ? `${where}에서 ` : ''}${b.npc}에게 ${b.pay}골드를 치르고 이야기 듣기` : `${where ? `${where}에서 ` : ''}${b.npc}${withJosa(b.npc)} 이야기하기`;
     case 'defeat': return `${where ? `${where}에서 ` : ''}${b.foe} 쓰러뜨리기`;
     case 'reach': return `${where}(으)로 가기`;
     case 'search': return `${where}에서 살펴보기`;

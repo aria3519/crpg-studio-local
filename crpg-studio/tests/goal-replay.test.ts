@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { applyReply } from '../app/_lib/game/turn';
-import { gmGoal, questsOf, type Game, type Session } from '../app/_lib/game/core';
+import { gmGoal, goalPath, questsOf, type Game, type Session } from '../app/_lib/game/core';
 
 const root = path.resolve(__dirname, '..', '..');
 const file = path.join(root, '.next', 'turn-records.jsonl');
@@ -24,8 +24,10 @@ test('recorded turns keep the goal rules under the current code', { skip: !exist
     let res: Session;
     try { res = applyReply(g, structuredClone(r.session), structuredClone(r.data), r.message, (r.ctx || {}) as never).session; } catch { continue; } finally { Math.random = real; }
     const at = `${r.session.runId}@${r.session.log.length}`, after = questsOf(res);
-    // The GM always gets the goal to steer by (blanked at 회색 탑 for 13 turns); since 2026-12-01 it is never hidden.
-    if (after.length && !gmGoal(g, res).currentGoal) broken.push(`${at} no goal sent`);
+    // The writer always gets every open goal's path to steer by (blanked at 회색 탑 for 13 turns). Which one is followed now is
+    // the writer's [목표]; with none set the paths all come as goalPaths (G1, 2026-12-01).
+    const sent = gmGoal(g, res);
+    for (const q of after) if (q !== sent.currentGoal && goalPath(g, q, res).length && !sent.goalPaths?.[q]) broken.push(`${at} no path sent for ${q}`);
   }
   assert.deepEqual(broken, []);
 });

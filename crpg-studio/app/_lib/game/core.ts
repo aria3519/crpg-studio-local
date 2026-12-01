@@ -9,7 +9,7 @@ import FANTASY_SHEETS from '../../api/gm/_data/npc-sheets/fantasy.json';
 import { mainSections } from '../../api/prompt/_lib/reference-builder';
 import { isStaff, fitsHero, GRADE_LABELS, KIND_LABELS, SKILLS, infoOf, gearOf, bonusText, skillText, enemyGear, gradeForTier, dropChance, rollGrade, rollSkill, randomGearKind, gearName, POTIONS, healShareOf, enemySkill, enemySkillText, type EnemySkill, type Grade, type ItemInfo, type ItemKind, type Equipped } from '../items';
 import { foeTraits } from '../foe-traits';
-import { foesOf, findFoe, trophyOf, foeImage, isFoeName, isDangerous, pickEncounter, ENCOUNTER_CHANCE, huntTarget, HUNT_CHANCE, foeInText, type Foe } from '../monsters';
+import { foesOf, findFoe, trophyOf, foeImage, isFoeName, isDangerous, pickEncounter, foeInText, type Foe } from '../monsters';
 import { POWER_TIERS, MAX_POWER, MAX_LEVEL, foeLevelRange, enemyStats, levelBonus, gainXp, xpToNext, earlyBoost, battleXp, questXp, deedXp, levelForTier, tierOfLevel, encounterLevel, companionStats } from '../progression';
 
 export type RuleItem = { name: string; detail: string; source: string };
@@ -321,9 +321,7 @@ export type CombatState = { hitRun?: number; takenRun?: number; respect?: boolea
 export type Impact = 'combat' | 'later' | 'boss';
 export const impactOf = (v: unknown): Impact | undefined => { const t = String(v ?? '').trim(); return /^(combat|전투)/.test(t) ? 'combat' : /^(later|이후)/.test(t) ? 'later' : /^(boss|최종)/.test(t) ? 'boss' : undefined; };
 export type DiceCheck = { person?: string; ability: string; label: string; dc: number; weight?: Weight; impact?: Impact; reason: string; action: string; success?: string; failure?: string; back?: string[] };
-export type DiceResult = { person?: string; ability: string; label: string; dc: number; weight?: Weight; die: number; modifier: number; total: number; success: boolean; critical: string; onSuccess?: string; onFailure?: string };
-// A roll in the last few actions: the GM is told not to ask for another one right away.
-export const rolledRecently = (s: Session) => { const acts = s.log.map((e, i) => e.startsWith('플레이어:') ? i : -1).filter(i => i >= 0); return s.log.slice(acts.length >= 3 ? acts[acts.length - 3] : 0).some(e => e.startsWith('주사위:')); };
+export type DiceResult = { impact?: Impact; person?: string; ability: string; label: string; dc: number; weight?: Weight; die: number; modifier: number; total: number; success: boolean; critical: string; onSuccess?: string; onFailure?: string };
 // memory: rolling long-term summary of log[0..upTo); the GM sees it plus the unsummarized recent entries.
 // pinned: key facts that are only ever appended to, never rewritten by the summary.
 export type StoryMemory = { summary: string; upTo: number; pinned?: string[] };
@@ -334,7 +332,7 @@ export type StoryHook = { at: string; choice: string; event: string };
 // consequences: things the player did that the world hasn't answered yet; the writer brings one in when it fits the scene.
 // goals: personal goals the story itself gave the player, added to the quest list on the next action.
 // reactions: people elsewhere hearing of what the hero did, put in the log (세상:) on the next action, with their goodwill change.
-export type WorldReaction = { who: string; text: string; affection: number };
+export type WorldReaction = { who: string; text: string };
 // The log line the player reads: the director writes as a record-keeper ("주인공"), the play calls the hero 당신 (4차). Same batchim, so the particles fit.
 // How the hero talks to each person (user 2026-11-30): set once, at their first talk, by the writer ([말투]); after that the
 // game alone loosens it one step as they grow close (affection 40 or a companion), never back, and never to 반말 with one
@@ -373,7 +371,7 @@ export type DirectorNotes = { fixes: string[]; upTo: number; at: number; hooks?:
 // choiceDest: where each action on offer goes, as the bookkeeper read it ('' stays); the game moves by it (page.tsx routeOf).
 // choiceTalk: who each action on offer speaks to, as the bookkeeper read it ('' nobody); the play screen opens that talk.
 // choiceFight: who each action on offer attacks ('' nobody), as the bookkeeper read it; the play screen opens that fight.
-export type Session = { settled?: string[]; npcSeen?: Record<string, string>; choiceDest?: Record<string, string>; choiceTalk?: Record<string, string>; choiceFight?: Record<string, string>; task?: { text: string; at: number }; delivered?: string[]; statPoints?: number; talkTask?: string; likedAt?: Record<string, number>; tempSince?: Record<string, number>; tempPending?: { npc: string; goal: string }; talkJoin?: boolean; tempParty?: Record<string, string>; echoes?: { text: string; at: number }[]; bossEdge?: number; placeArrive?: Record<string, string>; shownNext?: string[]; storyPoints?: number; bossDown?: boolean; storyNpcs?: { goal: string; names: string[] }; runId?: string; typed?: boolean; talkNext?: string; talkChoices?: string[]; talkPurpose?: { npc: string; action: string; sought?: boolean }; heroRegister?: Record<string, { first: Register; now: Register }>; termsSaid?: boolean; storyPlan?: string; focus?: string; focusAt?: number; placeSeedsV?: number; placeSeeds?: Record<string, string>; npcCards?: Record<string, string>; directorNotes?: DirectorNotes; metNpcs?: string[]; clashed?: Record<string, number>; talkEnded?: boolean; talkAccept?: string; mana?: number; recentFoes?: string[]; scenePlace?: string; lastEventXp?: number; revivals?: number; rewind?: Session; savePoint?: boolean; itemInfo?: Record<string, ItemInfo>; equipped?: Equipped; lastInterference?: number; training?: Record<string, number>; threat?: Threat; ambushNext?: Threat; dead?: boolean /* saves from before 2026-11-23 only: they wake at HP 1 on load */; memory?: StoryMemory; npcVoices?: Record<string, string>; npcNotes?: Record<string, string>; quests?: string[]; questGivers?: Record<string, string>; inviteRefusals?: Record<string, number>; npcCombat?: Record<string, { hp: number; dc: number; damage: number; power?: number }>; level?: number; xp?: number; npcPower?: Record<string, number>; companions?: Record<string, { level: number; xp: number }>; reputation?: number; party?: string[];currentGoal?: string; goalCompleted?: boolean; relationships?: Relationship[]; suggestedActions?: string[]; pendingCheck?: DiceCheck | null; lastCheck?: DiceResult | null; characterValues?: Record<string,string>; characterEquipment?: Record<string,string>; characterGold?: number; mapId?: string; pinId?: string; gameId: string; x: number; y: number; hp: number; roll: number | null; log: string[]; inventory?: string[]; flags?: string[]; triggeredEvents?: string[]; activeImageKey?: string; sceneNpcs?: string[]; handledNpcs?: string[]; mode?: 'talk' | 'combat'; talkNpc?: string; combat?: CombatState | null; travel?: {mapId:string; destinationId:string; remaining:number; total:number} };
+export type Session = { settled?: string[]; npcSeen?: Record<string, string>; choiceDest?: Record<string, string>; choiceTalk?: Record<string, string>; choiceFight?: Record<string, string>; task?: { text: string; at: number }; delivered?: string[]; beatNotes?: Record<string, string>; newsSent?: string[]; statPoints?: number; talkTask?: string; likedAt?: Record<string, number>; tempSince?: Record<string, number>; tempPending?: { npc: string; goal: string }; talkJoin?: boolean; tempParty?: Record<string, string>; echoes?: { text: string; at: number }[]; bossEdge?: number; placeArrive?: Record<string, string>; shownNext?: string[]; storyPoints?: number; bossDown?: boolean; storyNpcs?: { goal: string; names: string[] }; runId?: string; typed?: boolean; talkNext?: string; talkChoices?: string[]; talkPurpose?: { npc: string; action: string; sought?: boolean }; heroRegister?: Record<string, { first: Register; now: Register }>; termsSaid?: boolean; storyPlan?: string; focus?: string; focusAt?: number; placeSeedsV?: number; placeSeeds?: Record<string, string>; npcCards?: Record<string, string>; directorNotes?: DirectorNotes; metNpcs?: string[]; clashed?: Record<string, number>; talkEnded?: boolean; talkAccept?: string; mana?: number; recentFoes?: string[]; scenePlace?: string; lastEventXp?: number; revivals?: number; rewind?: Session; savePoint?: boolean; itemInfo?: Record<string, ItemInfo>; equipped?: Equipped; lastInterference?: number; training?: Record<string, number>; threat?: Threat;  dead?: boolean /* saves from before 2026-11-23 only: they wake at HP 1 on load */; memory?: StoryMemory; npcVoices?: Record<string, string>; npcNotes?: Record<string, string>; quests?: string[]; questGivers?: Record<string, string>;  npcCombat?: Record<string, { hp: number; dc: number; damage: number; power?: number }>; level?: number; xp?: number; npcPower?: Record<string, number>; companions?: Record<string, { level: number; xp: number }>; reputation?: number; party?: string[];currentGoal?: string; goalCompleted?: boolean; relationships?: Relationship[]; suggestedActions?: string[]; pendingCheck?: DiceCheck | null; lastCheck?: DiceResult | null; characterValues?: Record<string,string>; characterEquipment?: Record<string,string>; characterGold?: number; mapId?: string; pinId?: string; gameId: string; x: number; y: number; hp: number; roll: number | null; log: string[]; inventory?: string[]; flags?: string[]; triggeredEvents?: string[]; activeImageKey?: string; sceneNpcs?: string[]; handledNpcs?: string[]; mode?: 'talk' | 'combat'; talkNpc?: string; combat?: CombatState | null; travel?: {mapId:string; destinationId:string; remaining:number; total:number} };
 export type View = 'library' | 'edit' | 'play';
 export type Tab = 'prompt' | 'map' | 'assets' | 'settings' | 'register';
 export const initial: Game = { characterConfig: defaultCharacterConfig(), showHpBar: true, showEquipment: true, showDice: true, startingEquipment: '낡은 검, 가죽 갑옷, 회복 물약', playMode: 'single', minPlayers: 2, maxPlayers: 4, id: 'sample', name: '잊혀진 던전', description: '고대 유적을 탐험하는 판타지 TRPG', world: '고대 왕국의 유적이 발견되었다. 플레이어는 유적을 탐험하는 모험가다.', rules: 'D20 판정. 10 이상 보통 성공, 15 이상 어려운 성공. 같은 맵 안에서는 장소를 자유롭게 선택하고 다른 맵으로는 포탈을 통해 이동한다. 전투 및 아이템 사용은 추후 규칙 모듈로 확장.', gm: '몰입감 있는 한국어 판타지 TRPG GM. 플레이어의 행동을 임의로 확정하지 말고 결과를 설명한다.', hp: 100, size: 7, created: 0, prompt: '고대 왕국의 유적이 발견되었다. 플레이어는 유적을 탐험하는 모험가다.\nD20 판정을 사용한다.\nGM은 플레이어의 행동을 임의로 확정하지 않는다.', assets: [], imageRows: [], imageColumns: [], imageCells: [], mapImage: '', registrationDescription: '', genre: 'RPG / 탐험', gameType: 'RPG / 탐험', cooperation: '협동', progression: '턴제', playTime: '장기 캠페인', hashtags: [], audience: '전체 이용가' };
@@ -462,8 +460,6 @@ export const TALK_LIMIT = 6;
 // A lethal defeat can turn into an awakening: a god steps in, the player rises stronger and the fight goes on.
 // The odds drop each time it happens in one playthrough.
 export const REVIVE_CHANCES = [0.3, 0.15, 0.05];
-// Player actions that must pass between two event rewards.
-export const EVENT_XP_GAP = 5;
 // A lost fight never ends the game (user 2026-11-23). Past the awakening's chance the hero goes back to the last save point,
 // a moment the writer marked as mattering (savePoint, turn.ts), exactly as it was; the point stays for the next fall.
 // Before the first save point the hero comes to at HP 1 (user 2026-11-27: no random toll of turns, gold or an item).
@@ -527,17 +523,17 @@ export const dismissTemps = (s0: Session): Session => {
 // than the game's own pick (a quest that just came up); with neither, the last quest in the list.
 // Scenes the GM has written since the player last arrived somewhere.
 export const scenesHere = (s: Session) => { let n = 0; for (let i = s.log.length - 1; i >= 0 && !/^시스템: .*이동했습니다./.test(s.log[i]); i--) if (s.log[i].startsWith('GM:')) n++; return n; };
-export const currentGoalOf = (s: Session): string => {
-  const q = questsOf(s);
-  return (s.focus && q.includes(s.focus) ? s.focus : '') || q[q.length - 1] || '';
-};
+// The goal followed now is the writer's [목표] (focus). With none set, or the one set closed, there is none until the writer
+// names one: the game used to take the last goal on the list (G1, docs/decisions.md).
+export const currentGoalOf = (s: Session): string => s.focus && questsOf(s).includes(s.focus) ? s.focus : '';
 // A goal is never rewritten into a longer version of itself: closing a goal and re-adding the same goal with more text is undone, so new work becomes its own entry.
 export const QUEST_LENGTH = 80;
-export const sameQuest = (a: string, b: string) => { const x = a.replace(/\s+/g, ''), y = b.replace(/\s+/g, ''); if (x.includes(y) || y.includes(x)) return true; let i = 0; while (i < x.length && x[i] === y[i]) i++; return i >= Math.min(15, Math.ceil(Math.min(x.length, y.length) * 0.5)); };
-// The same goal in other words: most letter pairs of the shorter one appear in the other. Short quests need
-// the prefix match, so two different errands that share a place name are not merged.
-export const questPairs = (t: string) => { const x = t.replace(/[^가-힣a-zA-Z0-9]/g, ''); return new Set(Array.from({ length: Math.max(0, x.length - 1) }, (_, i) => x.slice(i, i + 2))); };
-export const alikeQuest = (a: string, b: string) => { if (sameQuest(a, b)) return true; const p = questPairs(a), q = questPairs(b); if (Math.min(p.size, q.size) < 6) return false; let both = 0; for (const k of p) if (q.has(k)) both++; return both / Math.min(p.size, q.size) >= 0.5; };
+// The writer names a goal or a step's line as written ("그 문장 그대로"); the game takes it as written, spacing and marks aside.
+// It no longer guesses: a text containing another, a shared start, or most letter pairs alike made a [끝남] close the wrong
+// goal and a writer's own errand become a prepared step (user 2026-12-01: the scene AI judges, the game trusts and carries it out).
+const bareQuest = (t: string) => t.replace(/[^가-힣a-zA-Z0-9]/g, '');
+export const sameQuest = (a: string, b: string) => !!bareQuest(a) && bareQuest(a) === bareQuest(b);
+export const alikeQuest = sameQuest;
 // Finishing a quest pays out without waiting on the GM: reputation and a purse of gold. The giver's goodwill is the bookkeeper's call (a refused giver gained +10 in the 4th test).
 export const QUEST_REPUTATION = 150, QUEST_GOLD = 50;
 // How much hangs on a roll or a goal. The writer names it; the game turns it into the DC and the payout, so small things
@@ -602,25 +598,30 @@ export const goalPath = (g: Game, q: string, s?: Session): string[] => {
   const b = lastBeat(g), place = bossPlace(g);
   // The finale's path: go to where the boss waits, then fight it (user: "자연스럽게 최종 보스 위치로 가게").
   if (b?.do === 'defeat' && place && alikeQuest(finaleQuest(g) || '', q)) return [`${place}에서 ${b.foe}${josa(b.foe, '이')} 기다린다`, b.then];
-  const beats = stepOf(g, q)?.beats || [], done = s ? beatsDone(beats, s.log, goalStart(s, q), s.delivered) : 0;
+  const beats = stepOf(g, q)?.beats || [];
   // Done beats go as what already happened (so they are not asked for again, 에드리아's 지원서 three times); the rest keep
   // where and what (without it the writer had the hero mark the wolf site for 에드리아 instead of going back to report).
-  return beats.map((b, i) => i < done ? `이미 일어남: ${s ? beatOutcome(b, s.log) : b.then}` : `${beatGoal(b)} → ${b.then}`);
+  // Each beat is told or not by itself: one beat left unmarked no longer hides the ones after it (권민재, 2026-12-01: 장물 단속's
+  // search played out another way, was never marked, and its fight never reached the writer for 70 turns). A beat that went
+  // another way shows what the writer said happened ([단계 완료: 줄 | 실제로는: …], beatNotes).
+  // A duel with its own losing way (바레나) shows both, so the writer can tell which way it went (the game used to read the log).
+  return beats.map(b => s && wasTold(s.delivered, b.then) ? `이미 일어남: ${s.beatNotes?.[b.then] || b.then}` : `${beatGoal(b)} → ${b.then}${b.do === 'defeat' && b.lose ? ` (지면: ${b.lose})` : ''}`);
 };
-// What a done beat brought: a duel the hero lost goes on its losing way.
-export const beatOutcome = (b: Beat, log: string[]) => b.do === 'defeat' && b.lose && [...log].reverse().find(e => /^전투: (승리|패배) — /.test(e) && e.includes(b.foe))?.startsWith('전투: 패배') ? b.lose : b.then;
 // The current goal's next beat (undefined when all are done).
 const beatNow = (g: Game, s: Session) => { const goal = currentGoalOf(s), beats = stepOf(g, goal)?.beats || []; return { goal, beat: beats[beatsDone(beats, s.log, goalStart(s, goal), s.delivered)] }; };
-// The story's fight ahead, told to the writer as material (storyFoe); whether and when it attacks is the writer's [전투:].
-export const storyFight = (g: Game, s: Session): { foe: string; at: string[]; then: string } | undefined => {
-  // Not again right after the hero fled from it or fell to it: the next few actions are theirs.
-  const fresh = (foe: string) => { const last = s.log.map(l => (l.startsWith('전투: ') || l.startsWith('시스템: 도망 성공 — ')) && l.includes(foe)).lastIndexOf(true); return last < 0 || s.log.slice(last).filter(l => l.startsWith('플레이어:')).length >= 3; };
-  // At 100% the final boss waits at its place; the scene brings it on when it gets there (no longer the game, on arrival).
-  if (bossWaits(g, s)) { const boss = finalBoss(g)!; return findFoe(defaultMapGenre(g), boss) && fresh(boss) ? { foe: boss, at: [bossPlace(g)!], then: finaleQuest(g) || '' } : undefined; }
-  const { goal, beat } = beatNow(g, s);
-  const fight = beat?.do === 'defeat' ? beat : !beat || beat.do === 'choose' ? nextStepOf(g, goal)?.beats[0] : undefined;
-  if (fight?.do !== 'defeat' || !findFoe(defaultMapGenre(g), fight.foe) || !fresh(fight.foe)) return undefined;
-  return { foe: fight.foe, at: fight.at || [], then: fight.then };
+// The story's fights ahead, told to the writer as material (storyFoes); whether, where and when one attacks is the writer's [전투:].
+// Every open goal's fights not yet marked, then the next step's (the scene may get there first: 넬's wyvern before 한나 was
+// asked; 회색 탑's 광신도 while the decision before it was still open). Not only the current goal's first beat: 권민재's 불량배 fight never reached the writer
+// while an earlier beat stood unmarked or another goal was followed (2026-12-01). No cool-down after a flight either: the writer
+// decides whether the foe comes after the hero.
+export const storyFights = (g: Game, s: Session): { foe: string; at: string[]; then: string }[] => {
+  const genre = defaultMapGenre(g), boss = finalBoss(g);
+  const goals = [currentGoalOf(s), ...questsOf(s)].filter((q, i, a) => q && a.indexOf(q) === i);
+  const fights = goals.flatMap(q => [...(stepOf(g, q)?.beats || []).filter(b => !wasTold(s.delivered, b.then)), ...(nextStepOf(g, q)?.beats || [])])
+    .flatMap(b => b.do === 'defeat' && b.foe !== boss && findFoe(genre, b.foe) ? [{ foe: b.foe, at: b.at || [], then: b.then }] : []);
+  // At 100% the final boss waits at its place; the scene brings it on when it gets there.
+  const finale = boss && bossWaits(g, s) && findFoe(genre, boss) ? [{ foe: boss, at: [bossPlace(g)!], then: finaleQuest(g) || '' }] : [];
+  return [...finale, ...fights].filter((f, i, a) => a.findIndex(x => x.foe === f.foe) === i);
 };
 // Where an action takes the player: the one place that decides a move (2026-11-20). Before, seven spots judged it (the
 // action's words, a walk to talk, the goal's search place, the writer's [이동:] tag, the scene heading twice) and they
@@ -682,15 +683,16 @@ const goalStart = (s: Session, q: string) => s.log.map(e => e.startsWith('시스
 // A beat told with older wording still counts once the data grows a clause (실바엘's line gained the 레지나 warning).
 export const wasTold = (delivered: string[] | undefined, then: string) => !!delivered?.some(d => d === then || then.startsWith(d) || d.startsWith(then));
 // A beat happened when the writer said so ([단계 완료: 그 줄], user 2026-12-01: the scene AI judges, the game carries it out):
-// counted in order, the first one not told is the next. The game no longer reads the log for fights, talks or places.
+// the first one not told is the next in the story's order (goalPath shows each beat told or not by itself). The game no
+// longer reads the log for fights, talks or places.
 export const beatsDone = (beats: Beat[], _log?: string[], _from?: number, delivered?: string[]) => { const i = beats.findIndex(b => !wasTold(delivered, b.then)); return i < 0 ? beats.length : i; };
-// The beat the writer's [단계 완료: 그 줄] names, among the open goals' beats not told yet; a bare [단계 완료] is the current goal's next.
+// The beat the writer's [단계 완료: 그 줄] names, among the open goals' beats not told yet: the line as written (its outcome
+// part in full, spacing aside). The game no longer guesses one from a part of it, a likeness, or a bare tag (G3).
 export const beatNamed = (g: Game, s: Session, said: string): Beat | undefined => {
-  const t = said.trim(), goals = [currentGoalOf(s), ...questsOf(s)].filter((q, i, a) => q && a.indexOf(q) === i);
+  const t = bareQuest(said), goals = questsOf(s);
+  if (!t) return undefined;
   const open = goals.flatMap(q => (stepOf(g, q)?.beats || []).filter(b => !wasTold(s.delivered, b.then)));
-  if (!t) { const beats = stepOf(g, currentGoalOf(s))?.beats || []; return beats[beatsDone(beats, s.log, 0, s.delivered)]; }
-  const line = (b: Beat) => `${beatGoal(b)} → ${b.then}`;
-  return open.find(b => line(b) === t || t.includes(b.then) || b.then.includes(t)) || open.find(b => t.includes(beatGoal(b)) || alikeQuest(b.then, t));
+  return open.find(b => t.includes(bareQuest(b.then)));
 };
 // The final boss: material of the chosen world (the foe its story data ends on). The game ends only when it falls.
 const lastBeat = (g: Game) => (mainChain(g) || []).slice(-1)[0]?.beats.filter(b => b.do === 'defeat').pop();
@@ -759,8 +761,8 @@ export const bossWaits = (g: Game, s: Session) => { const place = bossPlace(g); 
 // off stage until progress hits 100% and the player reaches its place. Act bosses are whatever the story calls for, at a fair level (writerFoes).
 export const storyFoes = (g: Game, s: Session) => {
   const boss = finalBoss(g), finale = bossWaits(g, s);
-  // The next step's foe too: when the scene gets there first (넬's wyvern on stage while 한나 was still to be asked), it is fought, at the player's level.
-  const goal = currentGoalOf(s), steps = [stepOf(g, goal), nextStepOf(g, goal)];
+  // Every open goal's step and the step after it: when the scene gets there first (넬's wyvern on stage while 한나 was still to be asked), it is fought, at the player's level.
+  const steps = questsOf(s).flatMap(q => [stepOf(g, q), nextStepOf(g, q)]);
   const now = [...new Set(steps.flatMap(st => st?.beats || []).flatMap(b => b.do === 'defeat' ? [b.foe] : []))].filter(n => n !== boss);
   return boss && finale ? { now: [...now, boss], later: [] } : { now, later: boss ? [boss] : [] };
 };
@@ -820,11 +822,12 @@ export const applyQuests = (quests: string[], data: { addQuests?: unknown; compl
   const incoming = (Array.isArray(data.addQuests) ? data.addQuests : []).map((x: unknown) => typeof x === 'string' ? { text: x.trim(), giver: '' } : x && typeof x === 'object' ? { text: String((x as { text?: unknown }).text || '').trim(), giver: String((x as { giver?: unknown }).giver || '').trim().slice(0, 30) } : { text: '', giver: '' }).filter(q => q.text).map(q => ({ ...q, text: q.text.slice(0, QUEST_LENGTH) }));
   const proposed = incoming.map(q => q.text);
   // The GM sometimes shortens the quest when closing it ("견습 기사 지원서 내기"); a text one contains in the other still counts.
-  const closing = (v: unknown) => [...new Set(strings(v).map(c => quests.find(q => sameQuest(q, c)) || ''))].filter(q => q && !proposed.some(a => sameQuest(a, q)));
+  const closing = (v: unknown) => [...new Set(strings(v).map(c => quests.find(q => q === c) || quests.find(q => sameQuest(q, c)) || ''))].filter(q => q && !proposed.includes(q));
   const done = closing(data.completedQuests);
   const failed = closing(data.failedQuests).filter(q => !done.includes(q));
   const kept = quests.filter(q => !done.includes(q) && !failed.includes(q));
-  const added = proposed.filter((q, i, a) => !kept.some(k => sameQuest(k, q)) && ![...done, ...failed].some(d => sameQuest(d, q)) && a.findIndex(o => sameQuest(o, q)) === i).slice(0, Math.max(0, MAX_QUESTS - kept.length));
+  // The next step of a story often starts like the one just closed ("회색 탑 폐허 …"): only the same text is the same quest there.
+  const added = proposed.filter((q, i, a) => !kept.some(k => sameQuest(k, q)) && ![...done, ...failed].includes(q) && a.findIndex(o => sameQuest(o, q)) === i).slice(0, Math.max(0, MAX_QUESTS - kept.length));
   const nextGivers: Record<string, string> = {};
   for (const q of kept) if (givers[q]) nextGivers[q] = givers[q];
   for (const q of added) { const giver = incoming.find(x => x.text === q)?.giver; if (giver) nextGivers[q] = giver; }
@@ -843,9 +846,6 @@ export const attitudeTier = (a: number) => a <= -60 ? { label: '적대', tone: '
   : { label: '신뢰', tone: 'trust', act: '편에 선다: 위험을 감수하고 돕기, 숨기던 비밀이나 개인 사정 일부 털어놓기, 위기에 먼저 나서기' };
 export const PARTY_LIMIT = 2;
 export const PARTY_THINK_MS = 2200;
-// After a refusal the same NPC can't be asked again until the story has moved on a few entries, so the roll can't be spammed.
-export const INVITE_COOLDOWN = 6;
-export const inviteWait = (s: Session, npc: string) => { const at = s.inviteRefusals?.[npc]; return at === undefined ? 0 : Math.max(0, at + INVITE_COOLDOWN - s.log.length); };
 // Reputation is open-ended: small deeds earn tens, a famous feat hundreds or thousands at once.
 export const REPUTATION_STEP = 5000;
 export const clampReputation = (v: number) => Math.max(-99999, Math.min(999999, Math.round(v)));
@@ -953,7 +953,8 @@ export const nearbyPins = (map: BoardMap | undefined, pinId?: string): MapPin[] 
 // An action that heads somewhere ("이끼골로 가서 …"); the place it names is matched against the map.
 // Choosing to fight a creature the scene just described starts that fight, even when the GM forgot to send the ambush.
 // The game's own requests that wrap up a fight, a flight or a talk: not a move of the player's.
-export const AFTERMATH = /^전투 결과:|에게서 간신히 도망쳤다\.|의 대화가 방금 끝났다\./;
+// Both wordings: the flight message became 합니다체 on 2026-12-01 and stopped matching.
+export const AFTERMATH = /^전투 결과:|에게서 간신히 도망쳤(?:다|습니다)\.|의 대화가 방금 끝났(?:다|습니다)\./;
 // 지하: "지하로 내려가" in 변경백 성채 went to 옛 왕조 지하 묘지; the full name still travels there.
 export const GENERIC_PLACE = /^(입구|광장|거리|마을|도시|근처|안쪽|바깥|가장자리|지하)$/;
 // Places next to each other (user, 2026-11-12: a far place is reached through the near ones, like a real journey): the map's
@@ -1049,14 +1050,9 @@ export const HOSTILE_AFFECTION = -60;
 // What someone is to the hero is the game's, from what it knows (user 2026-11-20): 에드리아 gave three jobs, stood at +30 and
 // was still 초면, because only the bookkeeper's rare relation field ever changed it. Anyone met before is at least 지인;
 // a companion is 동료, goodwill 40+ is 친구, a hostile one 적대. Genres with their own relation words keep the bookkeeper's.
-export const relationOf = (g: Game, party: string[], r: Relationship) => {
-  const types = relationshipTypes(g), has = (t: string) => types.includes(t);
-  if (!has('지인')) return r.relation;
-  if (r.affection <= HOSTILE_AFFECTION / 2 && has('적대')) return '적대';
-  if (party.includes(r.name) && has('동료')) return '동료';
-  if (r.affection >= 40 && has('친구')) return '친구';
-  return r.relation === '라이벌' || r.relation === '동맹' ? r.relation : '지인';
-};
+// The relation word is the writer's [관계: 이름 | 말] (G2, user 2026-12-01); a companion reads 동료. Goodwill no longer rewrites it.
+// Someone met before is no longer 초면 (a fact of having met, not a reading of the story).
+export const relationOf = (_g: Game, party: string[], r: Relationship) => party.includes(r.name) ? '동료' : !r.relation || r.relation === '초면' || r.relation === '첫 대면' ? '지인' : r.relation;
 export const CLASH_GAP = 8;
 // Max HP grows with level on top of the game's base HP.
 // The mana pool: the sheet's 마나 value (fantasy) grows 2 a level, plus what robes add; 0 when the sheet has no mana.
@@ -1151,22 +1147,14 @@ export const rewardBase = (level: number) => gradeForTier(tierOfLevel(level));
 export const RANK_FLOORS = [0, 100, 500, 2000, 5000, 15000];
 export const ALL_REGION_QUESTS = REGION_QUESTS;
 export const regionQuestsOf = (g: Game) => ALL_REGION_QUESTS.filter(r => r.genre === defaultMapGenre(g));
-// Where each story person is, decided in one place (2026-11-23): their home spot (PLACE_NPCS, the first spot inside a city listed
-// for them), or, while a talk with them is the next step of an open goal, that step's place (바레나 on 해신의 섬 for that step only).
-// Before, the writer was told the first place any story step named (한나 at 부러진 방패 여관, of a story not even begun) while the
-// director and who-is-here read PLACE_NPCS (한나 at 성문 앞 장터): ten talk steps waited where their person never was.
-const dueTalks = (g: Game, s: Session) => {
-  const out: Record<string, string[]> = {};
-  for (const q of questsOf(s)) { const beats = stepOf(g, q)?.beats || [], b = beats[beatsDone(beats, s.log, goalStart(s, q), s.delivered)]; if (b && 'with' in b && b.with && b.at?.length) for (const n of b.with) out[n] ||= b.at;
-    if (b?.do === 'talk' && b.at?.length && !out[b.npc]) out[b.npc] = b.at; else if (b?.do === 'defeat' && b.at?.length && !findFoe(defaultMapGenre(g), b.foe) && !out[b.foe]) out[b.foe] = b.at; }
-  return out;
-};
+// Where each story person is: where the writer last put them (npcSeen), else their home spot (PLACE_NPCS).
 const homeOf = (n: string) => Object.entries(PLACE_NPCS).find(([, people]) => people.includes(n))?.[0] || '';
 export const npcWhereabouts = (g: Game, s: Session): Record<string, string> => {
-  const due = dueTalks(g, s), out: Record<string, string> = {};
+  const out: Record<string, string> = {};
   // Where the writer last put someone ([등장] or a talk there) is where they are (user 2026-12-01: the scene AI decides); the
   // prepared story's place only stands in until then, and home after that. 에드리아, met at 사레타, was sent back to 북문 초소.
-  for (const n of new Set([...Object.values(PLACE_NPCS).flat(), ...Object.keys(due)])) out[n] = s.npcSeen?.[n] || due[n]?.[0] || homeOf(n);
+  // Where the writer last put someone ([등장] or a talk there), else where they live (G4): the prepared story's place no longer stands in.
+  for (const n of Object.values(PLACE_NPCS).flat()) out[n] = s.npcSeen?.[n] || homeOf(n);
   return out;
 };
 export const regionWhere = (g: Game, s: Session) => { const map = (g.maps || []).find(m => m.id === s.mapId); const pin = map?.pins.find(p => p.id === s.pinId); return `${map?.name || ''} ${pin?.name || ''} ${s.scenePlace || ''}`; };
@@ -1225,6 +1213,12 @@ export const offerableJobs = (g: Game, s: Session, doneNow: string[] = []): { q:
   const last = finaleQuest(g), finale = last && chain.length > 1 && mainAt(chain, done) >= chain.length - 2 && free(last) ? [{ q: last, giver: '' }] : [];
   return [...main, ...finale, ...regionQuestsOf(g).flatMap(r => { const q = firstStep(r); return q ? [{ q, giver: r.giver }] : []; })];
 };
+// The main story's steps after the one on offer, by name only (G14): the writer sees what lies ahead and decides; one named as
+// written is taken (preparedGoal). Not the final step (the finale opens by bossOpen).
+export const laterMainSteps = (g: Game, s: Session): string[] => {
+  const chain = mainChain(g) || [], done = questsDone(s), next = offerableJobs(g, s).map(j => j.q);
+  return chain.slice(0, -1).map(st => st.q).filter(q => !done.some(d => sameQuest(d, q)) && !questsOf(s).some(o => sameQuest(o, q)) && !next.includes(q)).slice(0, 6);
+};
 // The goal a job the writer gave becomes (user 2026-12-01: the scene AI decides, the game carries it out): a prepared job or step
 // as worded (a story's title starts at its first step), else the writer's own errand as written. Nothing the writer takes is dropped.
 export const preparedGoal = (g: Game, s: Session, text: string, doneNow: string[] = []): string => {
@@ -1234,13 +1228,10 @@ export const preparedGoal = (g: Game, s: Session, text: string, doneNow: string[
   if (job) return job.q;
   const titled = regionQuestsOf(g).find(r => alikeQuest(r.title, t));
   if (titled) return goalsFree(g, s, doneNow).firstStep(titled) || t;
-  // A prepared step named out of turn is taken as named, in its own wording (its path comes with it); the writer decided it.
-  return [...(mainChain(g) || []), ...regionQuestsOf(g).flatMap(r => r.steps)].find(st => alikeQuest(st.q, t))?.q || t;
+  // A prepared step named out of turn, in its own wording, is taken as named (its path comes with it); the writer decided it.
+  // Only as worded: an errand of the writer's that merely resembled a step became that step, with its beats and pay.
+  return [...(mainChain(g) || []), ...regionQuestsOf(g).flatMap(r => r.steps)].find(st => st.q === t)?.q || t;
 };
-export const regionOpen = (g: Game, s: Session, r: RegionQuest) => Math.max(0, s.reputation || 0) >= RANK_FLOORS[r.minRank || 0] && chaptersOpen(g, s) >= (r.minAct || 0);
-// Everyone is where they live from the start: holding later-chapter people back (by a stored act) kept 바레나 off 7번 부두 while
-// the goal was to meet her, 34 turns (2026-11-20). Secrets stay hidden by the story text (promptUpToAct), not by absence.
-export const regionFree = (g: Game, s: Session) => (r: RegionQuest) => regionOpen(g, s, r);
 // A region story whose every step the writer closed ([끝남]): its hook is no longer news (인양 인부 공고 told again after the salvage, 6th test).
 export const regionDone = (s: Session) => (r: RegionQuest) => r.steps.length > 0 && r.steps.every(st => questsDone(s).some(d => alikeQuest(d, st.q)));
 // One automatic exchange: the player strikes, then the foe answers if still standing.
@@ -1271,14 +1262,6 @@ export const manaNow = (g: Game, s: Session) => { const max = maxManaOf(g, s); r
 // Health comes back on its own too: HP_REGEN_TURN of the maximum each calm turn (not in a fight, nothing hurt the
 // player this turn), so the player never has to go and rest just to heal.
 export const HP_REGEN_TURN = 0.06;
-// Why the player feels better, by where the calm turn was spent; cycled by how many HP notes the log already has, so
-// back-to-back notes never repeat. Lines must fit anywhere in their group (a crypt is 'wild' too, so no streams).
-export const REST_REASONS: Record<'talk' | 'town' | 'wild', string[]> = {
-  talk: ['이야기를 나누는 사이 거칠던 숨이 가라앉아 몸이 조금 가벼워졌습니다', '말을 주고받으며 굳었던 어깨의 긴장이 풀렸습니다', '앉아서 이야기를 듣는 동안 다리에 다시 힘이 돌아왔습니다'],
-  town: ['따뜻한 국물 한 모금에 기운이 조금 돌아왔습니다', '사람들 틈에서 걸음을 늦추자 쑤시던 상처가 조금 가라앉았습니다', '찬물로 얼굴을 씻자 정신이 맑아졌습니다'],
-  wild: ['벽이나 나무에 등을 기대어 잠시 숨을 고르자 몸이 조금 가벼워졌습니다', '상처를 천으로 단단히 동여매자 피가 멎었습니다', '걸음을 늦추고 호흡을 가다듬자 욱신거림이 잦아들었습니다', '물통의 물로 목을 축이자 기운이 조금 돌아왔습니다'],
-};
-export const restReason = (where: 'talk' | 'town' | 'wild', turn: number) => { const list = REST_REASONS[where]; return list[turn % list.length]; };
 export const spellScale = (level: number) => 0.7 + 0.5 * (Math.min(100, Math.max(1, level)) - 1) / 99;
 // The player's combat numbers, shared by the battle and the character panel so what is shown is what is used.
 // Weapon blows go with strength, spells with intelligence; equipped items add to hit, damage and dodge.
@@ -1533,7 +1516,8 @@ export const fightEdge = (g: Game, s: Session, foe: string): { openCut: number; 
   // Rolls won earlier toward the final boss (impact 'boss') wear it down before the fight: 10% each, up to 30%.
   const prepared = foe === finalBoss(g) && s.bossEdge ? Math.min(0.3, s.bossEdge * 0.1) : 0;
   if (prepared) { const e = c ? fightEdge(g, { ...s, bossEdge: 0 }, foe) : { openCut: 0, hp: s.hp, log: [], note: '' }; return { ...e, openCut: Math.min(0.6, e.openCut + prepared), log: [`시스템: 앞서 해 둔 준비 — ${foe}의 체력 -${Math.round(prepared * 100)}%`, ...e.log], note: e.note + ` 주인공이 앞서 해 둔 준비로 ${foe}${josa(foe, '은')} 약해진 채 싸움을 시작합니다.` }; }
-  if (!c) return { openCut: 0, hp: s.hp, log: [], note: '' };
+  // Only a roll whose impact the writer named 전투 opens the fight one way or the other (G31); a persuasion roll no longer does.
+  if (!c || c.impact !== 'combat') return { openCut: 0, hp: s.hp, log: [], note: '' };
   if (c.success) {
     const openCut = c.critical ? 0.35 : 0.2;
     return { openCut, hp: s.hp, log: [`시스템: 판정 ${c.critical || '성공'} — 선제 타격! ${foe}의 체력 -${openCut * 100}%`], note: ` 플레이어가 판정에 성공해 먼저 일격을 넣었으니 ${foe}${josa(foe, '은')} 이미 다친 채 싸움을 시작합니다.` };
@@ -1621,7 +1605,7 @@ export const withPlayerLine = (log: string[], line: unknown) => {
 // A foe met on a move: the way there and the foe showing up, ending before any blow (the fight is the player's call).
 // The action that set off a move, for the arrival scene: the move skips the scene where it was played, so what it does before
 // leaving is told as done. "검을 증거로 챙겨 … 보고하러 간다" arrived as "검은 챙겨 오지 못했습니다": no sword in the bag (2026-11-23).
-export const setOffWith = (intent: string) => intent ? `플레이어가 한 행동: "${intent}". 그 가운데 떠나기 전에 할 일(물건 챙기기, 숨기기, 남기기)은 하고 떠난 것으로 씁니다. ` : '';
+export const setOffWith = (intent: string) => intent ? `플레이어가 한 행동: "${intent}". 그 가운데 떠나기 전에 하려던 일(물건 챙기기, 숨기기, 남기기)이 어떻게 됐는지도 당신이 정해 씁니다. ` : '';
 export const arrivalToMeet = (npc: string, intent = '') => `${setOffWith(intent)}도착한 장면을 묘사하세요. 플레이어는 ${npc}${josa(npc, '와')} 이야기하러 왔습니다.`;
 export type LogItem = { kind: 'entry'; entry: string } | { kind: 'talk'; lines: TalkLine[] } | { kind: 'battle'; lines: string[] };
 export const groupLog = (log: string[]): LogItem[] => { let openTalk: { kind: 'talk'; lines: TalkLine[] } | null = null; return log.reduce<LogItem[]>((items, entry) => {
@@ -1643,7 +1627,7 @@ export const DEFAULT_NPC_NAMES: Record<string, string[]> = {
 export const PLACE_NPCS: Record<string, string[]> = {
   // Each person once, at the one place they are found (user 2026-11-27): listed at several spots, who-is-here put 바레나 at both
   // 항구 선창 and 7번 부두 while the writer was told 항구 선창, and the scene at 7번 부두 had no one (4th test).
-  // A story step calls a person to its own place for that step (dueTalks); a city counts everyone whose place is inside it.
+  // A city counts everyone whose place is inside it.
   '북문 초소': ['에드리아 하르트'], '모험가 길드 레븐홀트 지부': ['브리아'], '부러진 방패 여관': ['한나'], '진흙 골목': ['핍'], '성문 앞 장터': ['말라키아'],
   '마탑 출장소': ['미라벨 크로우'], 대장간: ['그리마 철망치'],
   '7번 부두': ['바레나'], '상인 주거지': ['오틸리에 마른'], '모험가 길드 사레타 지부': ['우르술라'], '소금 골목': ['카시아'],

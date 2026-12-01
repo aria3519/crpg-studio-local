@@ -12,10 +12,10 @@ import GENRE_REF from './api/prompt/_lib/genre-reference.json';
 import { mainSections } from './api/prompt/_lib/reference-builder';
 import { GRADE_LABELS, KIND_LABELS, SKILLS, infoOf, gearOf, bonusText, skillText, enemyGear, gradeForTier, dropChance, rollSkill, randomGearKind, gearName, POTIONS, healShareOf, enemySkill, enemySkillText, type EnemySkill, type Grade, type ItemInfo, type ItemKind, type Equipped } from './_lib/items';
 import { foeTraits } from './_lib/foe-traits';
-import { foesOf, findFoe, trophyOf, foeImage, isFoeName, isDangerous, pickEncounter, ENCOUNTER_CHANCE, huntTarget, HUNT_CHANCE, foeInText, type Foe } from './_lib/monsters';
+import { foesOf, findFoe, trophyOf, foeImage, isFoeName, pickEncounter, foeInText, type Foe } from './_lib/monsters';
 import { POWER_TIERS, MAX_POWER, MAX_LEVEL, foeLevelRange, enemyStats, levelBonus, gainXp, xpToNext, battleXp, deedXp, levelForTier, tierOfLevel, encounterLevel, companionStats } from './_lib/progression';
 import { mainPrologue } from './_lib/prologues';
-import { blankQuote, asYou, questsDone, offerableJobs, rewardGuide, withRealm, worldLine, setOffWith, questStakes, manaless, renamePlaces, foundHere, NPC_LOOKS, metNames, routeFor, storyFight, gritOf, manaNow, heroFits, wearNew, rollOutcome, timeOfDay, junkOf, sellJunk, sellPrice, bestGear, playerPower, formatPower, fightOdds, foeCombat, spendStat, gmGoal, storyStatus, guideOf, GUIDES, preparedGoal, placePeople, personalStories, joinTemp, dismissTemps, refitHp, bossPlace, storyFoes, finalBoss, foeLevel, writerFoes, npcWhereabouts, mapRoute, weightOf, impactOf, checkDc, WEIGHT_LABEL, RuleItem, START_SECTION, extractRuleItems, combinedStartingItems, NpcPortrait, ImageRow, ImageColumn, ImageCell, Asset, MapPin, MapLink, BoardMap, DEFAULT_MAP_NAMES, GENRE_REF_KEY, cityPlaceCache, cityPlaces, cityOfPlace, replaceSection, refreshMainPrompt, defaultMapGenre, DEFAULT_MAP_PLACES, presetMaps, withoutAutoPortals, missingDefaultPins, rawPresetMaps, DEFAULT_PLAYER_MARKERS, playerPortraitSrc, playerMarkerSrc, createDefaultMaps, Relationship, InfoField, CharacterConfig, defaultCharacterConfig, relationshipTypes, characterPresets, normalizeCharacterConfig, statDisplayName, statDisplayValue, applyCharacterPreset, genrePresetPatch, minimalCharacterConfig, genreSystemSuggestions, PromptDraft, PromptDrafts, CustomPromptSection, DirectionOptions, promptSections, draftText, buildDraftPrompt, withExtras, DEFAULT_PROLOGUES, defaultPrologueImage, prologueText, prologueTitle, prologueImage, DEFAULT_PLACE_BACKGROUNDS, placeBackground, Game, CombatState, DiceCheck, DiceResult, rolledRecently, StoryMemory, StoryHook, DirectorNotes, Session, View, Tab, initial, storageKey, legacyKey, databaseName, databaseVersion, openProjectDatabase, readProjectRecord, writeProjectRecord, deleteProjectRecord, PROMPT_LIMIT, MEMORY_KEEP_RECENT, DIRECTOR_EVERY, PLACE_SEEDS_V, MEMORY_BATCH, TALK_LIMIT, REVIVE_CHANCES, passedBy, defeatCost, EVENT_XP_GAP, AWAKEN_LEVELS, BLESSING, LOG_PAGE, isTalkStart, talkStartIndex, talkTurns, npcHistory, recentHistory, MAX_QUESTS, questsOf, scenesHere, currentGoalOf, QUEST_LENGTH, sameQuest, questPairs, alikeQuest, startGold, applyQuests, AFFECTION_MIN, clampAffection, attitudeTier, PARTY_LIMIT, PARTY_THINK_MS, joinNeedText, INVITE_COOLDOWN, inviteWait, REPUTATION_STEP, reputationScore, reputationRank, formatReputation, hashText, NPC_PROFILE_LIMIT, genreCast, knownNpcNames, npcProfiles, GAME_TYPES, COOPERATION, PROGRESSION, PLAY_TIMES, normalizeType, MAX_TAGS, makeId, renderLabeledMap, getStartingLocation, travelSteps, nearbyPins, AFTERMATH, GENERIC_PLACE, reachablePins, d, signed, abilityMod, clampInt, startCombat, Threat, debugFoe, HOSTILE_AFFECTION, CLASH_GAP, maxManaOf, maxHpOf, npcLevel, GROWTH_POINTS, growthFields, statLike, STRENGTH, train, growStats, levelUpRestore, withXp, TALK_ACCEPT, RANK_FLOORS, ALL_REGION_QUESTS, regionQuestsOf, regionWhere, inRegion, chaptersOpen, promptUpToAct, playerActs, regionOpen, regionFree, regionDone, DICE_ROLL_MS, AUTO_BATTLE_LIMIT, SPELL_GAUGE, HP_REGEN_TURN, REST_REASONS, restReason, spellScale, combatStatsOf, autoBattleStep, fightEdge, QuestClear, mergeClear, INTRO_SECONDS, gifSeconds, battleIntro, affectionClass, josa, storyText, QUOTE, registerFor, TalkLine, parseTalk, historyLine, talkEntries, withPlayerLine, arrivalToMeet, LogItem, groupLog, DEFAULT_NPC_NAMES, defaultNpcImage, freshAsset, unknownNpcImage, npcImage, START_PROFILES, startValues, startStatLine, withStoryItems, wearStartGear, storyReplaces, makeSession, gestureMotion, tabs, itemTitle, sceneTime, infoMarks, wizardWorlds, BulkRuleSection, parseBulkRules, AFFECTION_MAX, AFFECTION_STEP, AGILITY, CHARM, MIND, SPELL_COST, MAGIC_RESIST, MANA_REGEN_ROUND, MANA_REGEN_TURN, INTRO_MAX_SECONDS, storyProgress, setSessionOwner, sessionKey } from './_lib/game/core';
+import { blankQuote, asYou, questsDone, offerableJobs, rewardGuide, withRealm, worldLine, setOffWith, questStakes, manaless, renamePlaces, foundHere, NPC_LOOKS, metNames, routeFor, storyFights, laterMainSteps, gritOf, manaNow, heroFits, wearNew, rollOutcome, timeOfDay, junkOf, sellJunk, sellPrice, bestGear, playerPower, formatPower, fightOdds, foeCombat, spendStat, gmGoal, storyStatus, guideOf, GUIDES, preparedGoal, placePeople, personalStories, joinTemp, dismissTemps, refitHp, bossPlace, storyFoes, finalBoss, foeLevel, writerFoes, npcWhereabouts, mapRoute, weightOf, impactOf, checkDc, WEIGHT_LABEL, RuleItem, START_SECTION, extractRuleItems, combinedStartingItems, NpcPortrait, ImageRow, ImageColumn, ImageCell, Asset, MapPin, MapLink, BoardMap, DEFAULT_MAP_NAMES, GENRE_REF_KEY, cityPlaceCache, cityPlaces, cityOfPlace, replaceSection, refreshMainPrompt, defaultMapGenre, DEFAULT_MAP_PLACES, presetMaps, withoutAutoPortals, missingDefaultPins, rawPresetMaps, DEFAULT_PLAYER_MARKERS, playerPortraitSrc, playerMarkerSrc, createDefaultMaps, Relationship, InfoField, CharacterConfig, defaultCharacterConfig, relationshipTypes, characterPresets, normalizeCharacterConfig, statDisplayName, statDisplayValue, applyCharacterPreset, genrePresetPatch, minimalCharacterConfig, genreSystemSuggestions, PromptDraft, PromptDrafts, CustomPromptSection, DirectionOptions, promptSections, draftText, buildDraftPrompt, withExtras, DEFAULT_PROLOGUES, defaultPrologueImage, prologueText, prologueTitle, prologueImage, DEFAULT_PLACE_BACKGROUNDS, placeBackground, Game, CombatState, DiceCheck, DiceResult, StoryMemory, StoryHook, DirectorNotes, Session, View, Tab, initial, storageKey, legacyKey, databaseName, databaseVersion, openProjectDatabase, readProjectRecord, writeProjectRecord, deleteProjectRecord, PROMPT_LIMIT, MEMORY_KEEP_RECENT, DIRECTOR_EVERY, PLACE_SEEDS_V, MEMORY_BATCH, TALK_LIMIT, REVIVE_CHANCES, passedBy, defeatCost, AWAKEN_LEVELS, BLESSING, LOG_PAGE, isTalkStart, talkStartIndex, talkTurns, npcHistory, recentHistory, MAX_QUESTS, questsOf, scenesHere, currentGoalOf, QUEST_LENGTH, sameQuest, alikeQuest, startGold, applyQuests, AFFECTION_MIN, clampAffection, attitudeTier, PARTY_LIMIT, PARTY_THINK_MS, joinNeedText, REPUTATION_STEP, reputationScore, reputationRank, formatReputation, hashText, NPC_PROFILE_LIMIT, genreCast, knownNpcNames, npcProfiles, GAME_TYPES, COOPERATION, PROGRESSION, PLAY_TIMES, normalizeType, MAX_TAGS, makeId, renderLabeledMap, getStartingLocation, travelSteps, nearbyPins, AFTERMATH, GENERIC_PLACE, reachablePins, d, signed, abilityMod, clampInt, startCombat, Threat, debugFoe, HOSTILE_AFFECTION, CLASH_GAP, maxManaOf, maxHpOf, npcLevel, GROWTH_POINTS, growthFields, statLike, STRENGTH, train, growStats, levelUpRestore, withXp, TALK_ACCEPT, RANK_FLOORS, ALL_REGION_QUESTS, regionQuestsOf, regionWhere, inRegion, chaptersOpen, promptUpToAct, playerActs, regionDone, DICE_ROLL_MS, AUTO_BATTLE_LIMIT, SPELL_GAUGE, HP_REGEN_TURN, spellScale, combatStatsOf, autoBattleStep, fightEdge, QuestClear, mergeClear, INTRO_SECONDS, gifSeconds, battleIntro, affectionClass, josa, storyText, QUOTE, registerFor, TalkLine, parseTalk, historyLine, talkEntries, withPlayerLine, arrivalToMeet, LogItem, groupLog, DEFAULT_NPC_NAMES, defaultNpcImage, freshAsset, unknownNpcImage, npcImage, START_PROFILES, startValues, startStatLine, withStoryItems, wearStartGear, storyReplaces, makeSession, gestureMotion, tabs, itemTitle, sceneTime, infoMarks, wizardWorlds, BulkRuleSection, parseBulkRules, AFFECTION_MAX, AFFECTION_STEP, AGILITY, CHARM, MIND, SPELL_COST, MAGIC_RESIST, MANA_REGEN_ROUND, MANA_REGEN_TURN, INTRO_MAX_SECONDS, storyProgress, setSessionOwner, sessionKey } from './_lib/game/core';
 
 /** Extract explicitly granted starting items without rewriting their authored wording. */
 // Play map camera: the player marker stays in the middle and the map slides under it, zoomed in just far enough
@@ -303,7 +303,6 @@ function inviteBlock(game: Game, s: Session, npc: string) {
   if ((s.party || []).length >= PARTY_LIMIT) return `파티는 최대 ${PARTY_LIMIT}명까지입니다. 먼저 동료 한 명과 헤어지세요.`;
   const lives = npcWhereabouts(game, s)[npc];
   if (!(s.sceneNpcs || []).includes(npc) && !(s.handledNpcs || []).includes(npc) && !(lives && regionWhere(game, s).includes(lives))) return `${npc}${josa(npc, '은')} 지금 여기 없습니다.${lives ? ` ${lives}${josa(lives, '로')} 찾아가 권유하세요.` : ' 다시 만났을 때 권유하세요.'}`;
-  if (inviteWait(s, npc) > 0) return `${npc}${josa(npc, '은')} 얼마 전에 거절했습니다. 이야기가 좀 더 진행된 뒤 다시 권유해 보세요.`;
   return '';
 }
 // The relationship tab shows RELATION_SHOWN people: companions first, then whoever was met most recently (last named in the
@@ -701,7 +700,7 @@ export default function Home() {
   const [phonePlay, setPhonePlay] = useState(true);
   // Story entries from this log item on glow until clicked, so the new scene gets read.
   const [freshFrom, setFreshFrom] = useState<number | null>(null);
-  // A new scene is read first in a visual-novel box over the stage (ref/진행기록 예시.jpg), a paragraph at a time with ▽;
+  // A new scene is read first in a visual-novel box over the stage (docs/ref/진행기록 예시.jpg), a paragraph at a time with ▽;
   // once read it joins the progress log marked NEW. Talks and fights keep their own windows.
   // Only the player turns the page: while the scene is still being written the box stays on the paragraph being read (it
   // used to jump to whichever paragraph had just arrived), and ▽ waits when the next one hasn't been written yet.
@@ -898,7 +897,7 @@ export default function Home() {
     const outcome = `${check.label} ${verdict}${(success ? check.success : check.failure) ? ` — ${success ? check.success : check.failure}` : ''}`;
     const later = check.impact === 'later' ? { echoes: [...(trained.echoes || []), { text: outcome, at: playerActs(trained) }].slice(-4) } : {};
     const boss = check.impact === 'boss' && success ? { bossEdge: (trained.bossEdge || 0) + 1 } : {};
-    const next: Session = { ...trained, ...later, ...boss, pendingCheck: null, lastCheck: result, roll: die,
+    const next: Session = { ...trained, ...later, ...boss, pendingCheck: null, lastCheck: { ...result, impact: check.impact }, roll: die,
       suggestedActions: [], log: [...session.log, `주사위: ${check.label} — D20(${die}) ${modifier >= 0 ? '+' : '-'} ${Math.abs(modifier)} = ${total} / DC ${check.dc} → ${verdict}${(success ? check.success : check.failure) ? ` — ${success ? check.success : check.failure}` : ''}`] };
     setSession(next);
     await requestGM(check.action, next, undefined, true, result);
@@ -950,21 +949,15 @@ export default function Home() {
   const [ownAction, setOwnAction] = useState('');
   const [diceRoll, setDiceRoll] = useState<{ result: DiceResult; statName: string; score: number; face: number; done: boolean } | null>(null);
   const [partyResult, setPartyResult] = useState<{ npc: string; accepted: boolean; chance: number; thinking: boolean; temp?: boolean; why?: string } | null>(null);
-  // Dev only, for testing: plays by itself as fast as the GM answers. Choice 1 everywhere, pages and pop-ups skipped, a scene
-  // person always talked to, a threat always fought; runs until clicked off, stuck or the end (each line is a paid GM call).
   // While the story is moving (a reply coming, a scene being read, a talk, fight or roll), the side panel's
   // party invite and stat buttons wait: an invite mid-scene changed the party under a reply being written.
   // A finished talk (only 대화 끝내기 left) no longer holds the panel: the person just talked to can be asked to join (user 2026-11-23).
   const storyBusy = busy || (!!session.mode && !session.talkEnded) || vnPages.length > 0 || !!diceRoll || !!session.pendingCheck || !!session.threat || !!partyResult || !!questClear;
-  // Choices come from several places (the GM, the opening, a talk's end, a redraw); none names someone the hero has not met yet.
   // Every place the story can name, and what gives one a reason: the recent log, the current goal's steps, where the hero stands.
   const storyPlaces = [...new Set([...(game.maps || []).flatMap(m => m.pins.filter(p => p.kind !== 'exit' && p.kind !== 'event').map(p => p.name)), ...cityPlaces(defaultMapGenre(game)).map(([n]) => n)])];
   const pinOf = (s: Session) => (game.maps || []).find(m => m.id === s.mapId)?.pins.find(p => p.id === s.pinId)?.name || '';
   // The one list of places a choice may name: the writer is handed it (now.nearby) and its choices are checked against it (stray).
   const goPlaces = (s: Session) => storyPlaces.filter(p => p !== pinOf(s) && p !== s.scenePlace);
-  // A set with a choice heading somewhere unexplained is drawn again once per scene, from any source (scene, talk end, stuck
-  // turn); if the new set strays too, just those choices go. Keyed by the set, a stray set drew a new stray set up to 9 times
-  // running, each a turn (이현욱, 박재유: 27 each, 2026-11-20).
   // Portraits are 2.5-3.3MB and the first-meeting cut-in lasts 1.25s: fetched only when someone stepped out, the art arrived after
   // the cut-in had gone (1.7s through the tunnel, user 2026-11-23). On arrival, the people of this place (and of the city's spots)
   // are fetched ahead, while the arrival scene is being written.
@@ -1056,7 +1049,7 @@ export default function Home() {
           // The foe the story ends on and how far it has come: the story heads for it from the start (rumours, then its people).
           finalFoe: finalBoss(game) ? { name: finalBoss(game), place: bossPlace(game) || '', desc: findFoe(defaultMapGenre(game), finalBoss(game)!)?.desc || '' } : null,
           progress: storyProgress(game, s) ? { percent: storyProgress(game, s)!.percent } : null,
-          ties: (s.relationships || []).map(r => `${r.name} ${r.affection}`).slice(0, 20), reacted: s.log.filter(e => e.startsWith('세상:')).slice(-6), stories: personalStories(game, s), steps: storyStatus(game, s),
+          ties: (s.relationships || []).map(r => `${r.name} ${r.affection}`).slice(0, 20), reacted: s.newsSent || [], stories: personalStories(game, s), steps: storyStatus(game, s),
           story: s.storyPlan || '', prologue: s.log[0]?.startsWith('프롤로그:') ? s.log[0].slice(0, 2000) : '' }) });
       const data = await res.json();
       if (!res.ok || !Array.isArray(data.fixes)) throw new Error(data.error || '이야기 감독 실패');
@@ -1090,7 +1083,7 @@ export default function Home() {
     storyPlan: cur.storyPlan || fresh.storyPlan,
     ...((cur.focusAt ?? -1) > (fresh.focusAt ?? -1) ? { focus: cur.focus, focusAt: cur.focusAt } : {}),
   };
-  async function requestGM(message: string, next: Session, event?: { id: string; text: string; trigger: string }, movementAllowed = true, diceResult?: DiceResult, debug = false, reroll = false, interfere = false, noCheck = false) {
+  async function requestGM(message: string, next: Session, event?: { id: string; text: string; trigger: string }, movementAllowed = true, diceResult?: DiceResult, debug = false, reroll = false, interfere = false) {
     if (next.goalCompleted) return;
     const followUp = chained.current; chained.current = false;
     // A reroll adds no scene, so what the player is reading stays where it is.
@@ -1108,20 +1101,18 @@ export default function Home() {
       // Lines already in the log are skipped: a director run that started before the last flush can bring the same ones back.
       // One a person, the newest (5th test: two overlapping runs each had 에드리아 hear of the same alley fight, worded apart).
       const reactions = !reroll && !debug && !next.mode && acted ? next.directorNotes?.reactions || [] : [];
-      if (reactions.length) next = { ...next, directorNotes: next.directorNotes && { ...next.directorNotes, reactions: [] } };
+      if (reactions.length) next = { ...next, directorNotes: next.directorNotes && { ...next.directorNotes, reactions: [] }, newsSent: [...(next.newsSent || []), ...reactions.map(worldLine)].slice(-6) };
       // The story moves on the player's choices (2026-11-17); the director's sketch only meets the hero once, on arrival at a place.
       // With an errand open it waits out the arrival scene only, so the errand starts first and the place's person comes in after
       // (넬 after the wolves); held for the whole errand, 넬 never came while the wolf test waited to be reported.
       // Looked up by the map pin too, as the place sketch is: a scene heading (그림우드 숲 가장자리) makes the place a spot inside the pin.
       const pinName = (game.maps || []).find(m => m.id === next.mapId)?.pins.find(p => p.id === next.pinId)?.name || '';
       const hereArrive = next.placeSeedsV === PLACE_SEEDS_V ? next.placeArrive?.[hookPlaces(next).here] || next.placeArrive?.[pinName] || '' : '';
-      const busy = !!next.task || (!!next.focus && questsOf(next).includes(next.focus));
-      const storyNext = !next.mode && !reroll && !debug && !(busy && message.startsWith('시스템이 이동을 확정했습니다')) && hereArrive && !next.shownNext?.includes(hereArrive) ? hereArrive : '';
-      if (storyNext) next = { ...next, shownNext: [...(next.shownNext || []), storyNext].slice(-8) };
+      // Told whenever the hero is there (G12): it was held while a goal was open and shown once, so a place's person could never come.
+      const storyNext = !next.mode && !reroll && !debug ? hereArrive : '';
       // A roll's outcome marked 'later' comes back once, two or more player actions after it was rolled; past six it is dropped.
-      const acts = playerActs(next), due = !next.mode && !reroll && !debug ? (next.echoes || []).find(x => acts - x.at >= 2 && acts - x.at <= 6) : undefined;
-      const comingBack = due?.text || '';
-      if (next.echoes?.length && !reroll && !debug) next = { ...next, echoes: next.echoes.filter(x => x !== due && acts - x.at <= 6) };
+      // Every roll outcome still to come back, with how many actions ago (G13): when it comes back is the writer's ([돌아옴: 그 일]).
+      const acts = playerActs(next), comingBack = !next.mode && !reroll && !debug ? (next.echoes || []).map(x => `${x.text} (${acts - x.at}행동 전)`) : [];
       const map = (game.maps || []).find(m => m.id === next.mapId);
       const pin = map?.pins.find(p => p.id === next.pinId);
       const where = regionWhere(game, next);
@@ -1134,7 +1125,7 @@ export default function Home() {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           prompt: promptUpToAct(game.prompt || [game.world, game.rules, game.gm].join('\n'), chaptersOpen(game, next)).slice(0, PROMPT_LIMIT),
-          action: message, fromTalk, typedAction: !next.mode && acted && next.typed === true, history: recentHistory(next).map(historyLine), withThisNpc: next.mode === 'talk' ? npcHistory(next, next.talkNpc || '') : [], memory: next.memory?.summary || '', keyFacts: next.memory?.pinned || [], ...(next.mode === 'talk' ? { hero: prologueText(game).slice(0, 1500) } : {}), prologue: early ? prologueText(game) : '', movementAllowed, diceResult: diceResult || null, recentCheck: !diceResult && noCheck,
+          action: message, fromTalk, typedAction: !next.mode && acted && next.typed === true, history: recentHistory(next).map(historyLine), withThisNpc: next.mode === 'talk' ? npcHistory(next, next.talkNpc || '') : [], memory: next.memory?.summary || '', keyFacts: next.memory?.pinned || [], ...(next.mode === 'talk' ? { hero: prologueText(game).slice(0, 1500) } : {}), prologue: early ? prologueText(game) : '', movementAllowed, diceResult: diceResult || null, 
           talkPurpose: next.mode === 'talk' && next.talkPurpose && next.talkPurpose.npc === next.talkNpc ? next.talkPurpose.action : '', closeTalk: next.mode === 'talk' && message.trim() === (next.talkAccept || TALK_ACCEPT), debug, reroll, interfere, ...(followUp ? { followUp: true } : {}), ...(next.mode === 'talk' && next.termsSaid ? { termsSaid: true } : {}), previousChoices: reroll ? next.suggestedActions || [] : [], mode: next.mode || '', genre: defaultMapGenre(game), talkTurns: next.mode === 'talk' ? talkTurns(next) : 0, npc: next.mode === 'talk' ? next.talkNpc || '' : next.combat?.npc || '', monsters: writerFoes(game, next).map(m => ({ name: m.name, power: m.power, desc: m.desc, boss: !!m.boss })), combat: next.mode === 'combat' && next.combat ? { monster: !!next.combat.monster, foeDesc: next.combat.foeDesc || '', round: next.combat.round, enemyHp: next.combat.enemyHp, enemyMaxHp: next.combat.enemyMaxHp, itemUse: next.combat.itemUse || '' } : null,
           initialEquipment: !early ? '' : combinedStartingItems(game.prompt || "", game.startingEquipment || "").filter(n => !storyReplaces(game, n)).join(", "),
           ruleEquipment: !early ? [] : extractRuleItems(game.prompt || "").filter(r => !storyReplaces(game, r.name)),
@@ -1142,7 +1133,7 @@ export default function Home() {
             directorNotes: next.directorNotes && (next.directorNotes.fixes.length || next.directorNotes.threads?.length || next.directorNotes.goals?.length || reactions.length) ? { fixes: next.directorNotes.fixes, threads: next.directorNotes.threads || [], goals: next.directorNotes.goals || [], news: reactions.map(r => `${r.who} — ${r.text}`) } : undefined,
             ...(next.mode === 'talk' && next.talkNpc ? { heroVoice: registerFor(next, next.talkNpc) } : {}),
             storyNext, comingBack, time: timeOfDay(next), foundHere: foundHere(game, next), settled: next.settled || [],
-            safePlace: !isDangerous(defaultMapGenre(game), where), ...(f => !next.mode && f ? { storyFoe: { name: f.foe, where: f.at.join(', '), what: f.then } } : {})(storyFight(game, next)), relationships: next.relationships || [], ...gmGoal(game, next), jobs: offerableJobs(game, next).map(j => j.giver ? `${j.q} (맡기는 사람: ${j.giver})` : j.q), openGoals: questsOf(next), partyJobs: next.tempParty || {}, prices: `${rewardGuide(next.level || 1)} · ${(POTIONS[defaultMapGenre(game)] || POTIONS.fantasy).name} ${potionPrice(next.level || 1)}골드`, gold: next.characterGold ?? startGold(game), reputation: next.reputation || 0, reputationRank: reputationRank(next.reputation || 0), recentFoes: next.recentFoes || [], party: next.party || [], partyLevels: Object.fromEntries((next.party || []).map(n => [n, npcLevel(next, n) || 3])),maxQuests: MAX_QUESTS,goalCompleted:!!next.goalCompleted,
+            ...(f => !next.mode && f.length ? { storyFoes: f.map(x => ({ name: x.foe, where: x.at.join(', '), what: x.then })) } : {})(storyFights(game, next)), relationships: next.relationships || [], ...gmGoal(game, next), jobs: offerableJobs(game, next).map(j => j.giver ? `${j.q} (맡기는 사람: ${j.giver})` : j.q), jobsLater: laterMainSteps(game, next), openGoals: questsOf(next), partyJobs: next.tempParty || {}, prices: `${rewardGuide(next.level || 1)} · ${(POTIONS[defaultMapGenre(game)] || POTIONS.fantasy).name} ${potionPrice(next.level || 1)}골드`, gold: next.characterGold ?? startGold(game), reputation: next.reputation || 0, reputationRank: reputationRank(next.reputation || 0), recentFoes: next.recentFoes || [], party: next.party || [], partyLevels: Object.fromEntries((next.party || []).map(n => [n, npcLevel(next, n) || 3])),maxQuests: MAX_QUESTS,goalCompleted:!!next.goalCompleted,
             availableImages: [...(game.npcPortraits||[]).filter(n=>n.image).map(n=>`${n.name}::기본`),...(game.imageCells||[]).flatMap(cell=>{const row=(game.imageRows||[]).find(r=>r.id===cell.rowId);const col=(game.imageColumns||[]).find(c=>c.id===cell.columnId);return row&&col?[`${row.name}::${col.name}`]:[];})],
             currentMapId: map?.id || '', mapName: map?.name || '', locationName: next.scenePlace || pin?.name || '', mapPin: pin?.name || '', locationDescription: pin?.description || '',
             // The director's sketch of who is here and what is going on (made in the background); the scene GM writes from it.
@@ -1163,6 +1154,8 @@ export default function Home() {
             // The genre's cast with what each wants, hides and when it comes out. The writer had only their names, so it met
             // nobody at 한나's inn or 브리아's guild and made up a 마르타 instead.
             cast: genreCast(game, next), passedBy: passedBy(next), storyPlan: next.storyPlan || '', sceneNpcs: next.sceneNpcs || [], handledNpcs: next.handledNpcs || [], npcProfiles: npcProfiles(game, next).filter(p => (p.inScene || p.inParty || lately.includes(p.name))),
+            // Everyone else the hero has met, in one line each (G16): the full card goes only to who is here or just named.
+            metPeople: (next.relationships || []).filter(r => !npcProfiles(game, next).some(p => p.name === r.name && (p.inScene || p.inParty || lately.includes(p.name)))).slice(0, 20).map(r => ({ name: r.name, relation: r.relation, affection: r.affection })),
             event: event?.text || '', eventTrigger: event?.trigger || '', currentInteractionEvent: pin?.eventTrigger === 'interact' ? pin.eventText || '' : '',
             characterValues: next.characterValues || {}, trainableStats: growthFields(game).map(f => ({ id: f.id, name: f.name })), hp: next.hp, maxHp: maxHpOf(game, next), level: next.level || 1, xp: next.xp || 0, inventory: next.inventory || [], items: (next.inventory || []).map(n => { const it = infoOf(n, next.itemInfo); return { name: n, grade: GRADE_LABELS[it.grade], kind: KIND_LABELS[it.kind], skill: it.skill?.name || '' }; }), equipped: next.equipped || {}, flags: next.flags || [], roll: next.roll
           }
@@ -1218,7 +1211,8 @@ export default function Home() {
       // A typed attack: the game opens that fight (a person here, or a beast of this world).
       if (typeof data.fightNow === 'string' && data.fightNow) {
         const [foe, how = ''] = String(data.fightNow).split('|').map(x => x.trim()), genre = defaultMapGenre(game), beast = findFoe(genre, foe) || foeInText(genre, foe);
-        const person = [next.talkNpc, ...(next.sceneNpcs || []), ...(next.handledNpcs || [])].includes(foe) && !(next.party || []).includes(foe);
+        // A person of this world the writer has the hero fight (G35); not only someone the game had on stage.
+        const person = knownNpcNames(game, next).includes(foe) && !(next.party || []).includes(foe);
         const opened: Session = next.mode === 'talk' && next.talkNpc
           ? { ...next, mode: undefined, talkNpc: undefined, talkEnded: undefined, suggestedActions: [], log: [...next.log, `시스템: ${next.talkNpc}${josa(next.talkNpc, '와')}의 대화가 끝났습니다.`] }
           : { ...next, suggestedActions: [] };
@@ -1242,7 +1236,7 @@ export default function Home() {
         return;
       }
       // A talk takes no roll: its reply is final once shown.
-      if (!diceResult && !noCheck && !next.mode && data.check && typeof data.check === 'object') {
+      if (!diceResult && !next.mode && data.check && typeof data.check === 'object') {
         const check = data.check;
         const ability = String(check.ability || '').toLowerCase();
         const valid = (game.characterConfig || defaultCharacterConfig()).fields.some(f => f.id.toLowerCase() === ability && f.kind === 'number');
@@ -1369,7 +1363,7 @@ export default function Home() {
     // A foe the scene already showed attacking starts at once: one more scene told the same charge again (2026-11-20 log: wolves x3).
     if (told && next.combat) { const combat = startCombat(next.combat, next.npcCombat?.[foe.name]); setSession({ ...next, combat, log: [...next.log, battleIntro(combat, next.hp, maxHpOf(game, next))] }); return; }
     setSession(next);
-    await requestGM(`${lead ? lead + ' ' : ''}${heroStarts ? `${foe.name}(${foe.desc})에게 덤벼듭니다. 전투가 시작됩니다.` : `${foe.name}(${foe.desc})${josa(foe.name, "이")} 덮쳐 옵니다. 대화의 여지 없이 전투가 시작됩니다.`}${edge.note}`, next);
+    await requestGM(`${lead ? lead + ' ' : ''}${heroStarts ? `${foe.name}(${foe.desc})에게 덤벼듭니다. 전투가 시작됩니다.` : `${foe.name}(${foe.desc})${josa(foe.name, "이")} 덮쳐 옵니다. 전투가 시작됩니다.`}${edge.note}`, next);
   }
   // Goodwill a meeting set or moved, spelled out like every other change: the relationship tab showed numbers the log never had (2026-11-19 playtest).
   const meetNotes = (before: Session, after: Relationship[], npc: string) => { const was = (before.relationships || []).find(r => r.name.trim() === npc.trim()), now = after.find(r => r.name.trim() === npc.trim()); const diff = now ? now.affection - (was?.affection ?? 0) : 0; return now && diff ? [`시스템: ${npc} ${was ? '호감도' : '첫인상'} ${diff > 0 ? '+' : ''}${diff} (${attitudeTier(now.affection).label})`] : []; };
@@ -1461,10 +1455,10 @@ export default function Home() {
       // Everyone who agrees to come along (넬 too, user 2026-11-27) joins for the job the talk settled and leaves when it is done:
       // 넬 as 그림우드's guide used to take "그림우드 안내" instead and left on the way to the inn she had agreed to walk to (4차 T10·T17).
       const party = session.party || [];
-      const goal = then && session.talkJoin ? goalled.task?.text || then : '';
-      const joins = !!then && !!session.talkJoin && !!goal && !party.includes(npc) && party.length < PARTY_LIMIT;
+      const goal = session.talkJoin ? goalled.task?.text || then || currentGoalOf(session) : '';
+      const joins = !!session.talkJoin && !party.includes(npc) && party.length < PARTY_LIMIT;
       if (goal && !joins && party.length >= PARTY_LIMIT) setNotice(`파티가 가득 차 ${npc}${josa(npc, '은')} 함께 가지 못합니다.`);
-      const ended: Session = { ...goalled, talkJoin: undefined, talkTask: undefined, talkEnded: undefined, talkAccept: undefined, talkNext: undefined, talkChoices: undefined, mode: undefined, talkNpc: undefined, sceneNpcs: (session.sceneNpcs || []).filter(n => n !== npc), suggestedActions: ways, log: [...goalled.log, `시스템: ${npc}${josa(npc, '와')}의 대화가 끝났습니다.`] };
+      const ended: Session = { ...goalled, talkJoin: undefined, talkTask: undefined, talkEnded: undefined, talkAccept: undefined, talkNext: undefined, talkChoices: undefined, mode: undefined, talkNpc: undefined, sceneNpcs: (session.sceneNpcs || []).includes(npc) ? session.sceneNpcs : [...(session.sceneNpcs || []), npc].slice(-3), handledNpcs: [...new Set([...(session.handledNpcs || []), npc])], suggestedActions: ways, log: [...goalled.log, `시스템: ${npc}${josa(npc, '와')}의 대화가 끝났습니다.`] };
       const closed = joins ? joinTemp(ended, npc, goal) : ended;
       setSession(keepMemories(closed));
       void rememberTalk(session, npc);
@@ -1472,7 +1466,7 @@ export default function Home() {
       if (!ways.length) await drawChoicesIfStuck(closed, `${npc}${josa(npc, '와')}의 대화를 마친다.`);
       return;
     }
-    const next: Session = { ...session, mode: undefined, talkNpc: undefined, sceneNpcs: (session.sceneNpcs || []).filter(n => n !== npc), suggestedActions: [], log: [...session.log, `시스템: ${npc}${josa(npc, '와')}의 대화를 마쳤습니다.`] };
+    const next: Session = { ...session, mode: undefined, talkNpc: undefined, sceneNpcs: (session.sceneNpcs || []).includes(npc) ? session.sceneNpcs : [...(session.sceneNpcs || []), npc].slice(-3), handledNpcs: [...new Set([...(session.handledNpcs || []), npc])], suggestedActions: [], log: [...session.log, `시스템: ${npc}${josa(npc, '와')}의 대화를 마쳤습니다.`] };
     setSession(next);
     void rememberTalk(session, npc);
     await requestGM(`${npc}${josa(npc, '와')}의 대화가 방금 끝났다. ${npc}의 대사를 다시 쓰거나 대화 내용을 요약하지 말고, 대화 직후 그 자리의 모습만 1~2문장으로 짧게 서술하라. 장소는 옮기지 말고, 다음에 할 일을 1번 선택지로 제시하라.`, next, undefined, false);
@@ -1591,8 +1585,7 @@ export default function Home() {
       setAwakenBurst({ level: to, key: Date.now() });
       return;
     }
-    // Goals the win finishes (a 토벌 job naming the foe, a prepared step ending on this fight) close on the battle-result
-    // turn that follows (turn.ts goalsFinished), with the one reward rule and the clear window every goal gets.
+    // A win closes no goal by itself: the scene written from the battle result marks the beat and closes the goal ([단계 완료], [끝남]).
     const fightXp = c.result === 'win' ? battleXp(c.level ?? levelForTier(c.power || 3), ended.level || 1) : 0;
     const won = c.result === 'win' ? withXp(game, ended, fightXp, `${c.npc} 격파`) : { session: ended, levelsGained: 0 };
     if (won.levelsGained) setLevelBurst({ level: won.session.level || 1, key: Date.now() });
@@ -1603,7 +1596,7 @@ export default function Home() {
     const next: Session = cost ? cost.session : won.session;
     setSession(next);
     if (cost?.back) return; // turned back: the earlier scene and its choices are already there
-    if (cost) { await requestGM(`전투 결과: ${c.npc}에게 패배해 쓰러졌다가 빈사 상태(HP 1)로 정신을 차렸습니다. 죽지는 않았습니다.${cost.lost ? ` 쓰러진 사이 ${cost.lost}${josa(cost.lost, '을')} 잃었습니다(게임이 이미 뺐음).` : ''} ${c.npc}${josa(c.npc, '이')} 떠난 뒤 어떻게 깨어났는지 묘사하세요. hpDelta는 0입니다.`, next); return; }
+    if (cost) { await requestGM(`전투 결과: ${c.npc}에게 패배해 쓰러졌다가 빈사 상태(HP 1)로 정신을 차렸습니다. 죽지는 않았습니다.${cost.lost ? ` 쓰러진 사이 ${cost.lost}${josa(cost.lost, '을')} 잃었습니다(게임이 이미 뺐음).` : ''} 쓰러져 있던 사이 무슨 일이 있었고 지금 어디서 어떤 처지인지 묘사하세요(${c.npc}${josa(c.npc, '이')} 어떻게 했는지는 당신이 정합니다). hpDelta는 0입니다.`, next); return; }
     if (c.result === 'lose') { await requestGM(`전투 결과: ${c.npc}${josa(c.npc, '와')}의 ${c.respect ? '실력 겨루기' : '싸움'}에서 져 빈사 상태(HP 1)로 쓰러졌습니다(게임이 이미 셈함). 그 뒤의 장면을 묘사하세요.`, next); return; }
     // What the foe leaves, handed out here and only narrated by the GM, the way a game does it: a beaten monster fades
     // away and leaves a drop where it fell (a piece from the gear table at its grade, else a healing potion); a person
@@ -1683,13 +1676,11 @@ export default function Home() {
     const foeRead = session.choiceFight && clean in session.choiceFight ? session.choiceFight[clean] : undefined;
     if (!debug && foeRead) {
       const [foeName, how = ''] = foeRead.split('|').map(x => x.trim()), genre = defaultMapGenre(game), beast = findFoe(genre, foeName) || foeInText(genre, foeName), opened = { ...session, suggestedActions: [], log: [...session.log, `플레이어: ${clean}`] };
-      if (known.includes(foeName) && here(foeName)) { setAction(''); await startFight(foeName, opened, false, how); return; }
+      if (known.includes(foeName) && !(session.party || []).includes(foeName)) { setAction(''); await startFight(foeName, opened, false, how); return; }
       if (beast) { setAction(''); await startMonsterFight(beast, opened, '', undefined, false, true); return; }
     }
-    // Naming someone takes them off the handled list (so they can be met again), except a companion who just went their way
-    // (실바엘 was offered as a new meeting right after her temporary company ended).
-    const justLeft = session.log.slice(-12).flatMap(l => l.match(/^시스템: (?:일을 마친 )?(.+?)[이가] (?:임시 동행을 끝내고|길잡이를 마치고)/)?.[1] || []);
-    const handledNpcs = (session.handledNpcs || []).filter(n => n !== read || justLeft.includes(n));
+    // Naming someone takes them off the handled list, so they can be met again.
+    const handledNpcs = (session.handledNpcs || []).filter(n => n !== read);
     const next: Session = { ...session, handledNpcs, typed: !picked && !debug, suggestedActions: [], lastCheck: null, log: [...session.log, `플레이어: ${debug ? '[테스트] ' : ''}${clean}`] };
     setSession(next);
     await requestGM(clean, next, undefined, true, undefined, debug);
@@ -2009,7 +2000,7 @@ export default function Home() {
   const infoFresh = infoSeen ? Object.entries(infoMarks(session)).filter(([k, v]) => infoSeen[k] !== v).map(([k]) => k) : [];
   const encounterNpc = !session.mode && !session.threat ? (session.sceneNpcs || []).find(n => !(session.handledNpcs || []).includes(n) && !(session.party || []).includes(n)) : undefined;
   // Only someone hostile can be fought from here; anyone can be talked to or passed by.
-  const encounterHostile = !!encounterNpc && ((session.relationships || []).find(r => r.name.trim() === encounterNpc.trim())?.affection ?? 0) <= HOSTILE_AFFECTION;
+  // Whom to fight is the player's pick, whatever the goodwill (G9): the 싸우기 button was shown only at -60 or below.
   // The map waits while someone stands in front of the player (talk / fight / ignore first) and while a scene is still being read:
   // leaving then left the person's talk purpose and first-meeting cut-in behind.
   // No travel before the story's first scene: the director's place sketches aren't ready yet, and an early trip to 변경백가 영지
@@ -2190,7 +2181,7 @@ export default function Home() {
       <p className="encounterWho"><b>{encounterNpc}</b>{josa(encounterNpc, '와')} 마주쳤습니다</p>
       <div className="encounterActions">
         <button type="button" className="encounterAction encounterTalk" disabled={busy} onClick={() => void startTalk(encounterNpc)}><MessageCircle size={22}/><strong>대화하기</strong></button>
-        {encounterHostile && <button type="button" className="encounterAction encounterFight" disabled={busy} onClick={() => void startFight(encounterNpc)}><Swords size={22}/><strong>싸우기</strong></button>}
+        {<button type="button" className="encounterAction encounterFight" disabled={busy} onClick={() => void startFight(encounterNpc)}><Swords size={22}/><strong>싸우기</strong></button>}
         <button type="button" className="encounterAction encounterIgnore" disabled={busy} onClick={() => void ignoreNpc(encounterNpc)}><EyeOff size={22}/><strong>무시하기</strong></button>
       </div>
     </div>

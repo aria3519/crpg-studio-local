@@ -5,6 +5,7 @@
 import type { GmBody, GmState } from '../../../_lib/game/gm-contract';
 import { FOREIGN_SCRIPT, knownName, VOICE_LENGTH, sentences, repeats, addressesIn, type NpcSheet, type Profile } from './speech';
 import { namesFoe } from '../../../_lib/monsters';
+import { splitTail } from './parse';
 import { POWER_TIERS, MAX_POWER } from '../../../_lib/progression';
 import { appendFileSync } from 'fs';
 import path from 'path';
@@ -36,20 +37,23 @@ export function checkReply(c: Ctx) {
   // Choices may come as {text, target}; the text is what the player sees, the target is only used to catch repeats.
   if (Array.isArray(data.choices)) data.choices = data.choices.map((v: unknown) => { if (v && typeof v === 'object') { return String((v as { text?: unknown }).text || ''); } return v; });
   const choices = Array.isArray(data.choices) ? [...new Set(data.choices.filter((v: unknown): v is string => typeof v === 'string' && !FOREIGN_SCRIPT.test(v)).map((v: string) => v.trim().replace(/^[(\[]?\s*특이한\s*행동\s*\d?\s*[)\]]?\s*[:：\-—]?\s*/, '')).filter((v: string) => v.length >= 2 && v.length <= 140))].slice(0, 3) : [];
-  // Only a foe from this genre's roster can ambush, and never mid-fight or mid-talk.
-  const monsterNames = [...(Array.isArray(state.monsters) ? state.monsters.map((m: { name?: unknown }) => String(m?.name || '')) : []), ...(typeof state.storyFoe?.name === 'string' ? [state.storyFoe.name] : [])];
+  // Who can attack in a scene: a foe of this genre's roster or the story's, or a person of this world (a bandit chief the
+  // writer has turn on the hero); never mid-fight or mid-talk. A made-up name opens nothing.
+  const monsterNames = [...(Array.isArray(state.monsters) ? state.monsters.map((m: { name?: unknown }) => String(m?.name || '')) : []), ...(Array.isArray(state.storyFoes) ? state.storyFoes.map((f: { name?: unknown }) => String(f?.name || '')) : [])].filter(Boolean);
+  const people = Array.isArray(state.npcNames) ? state.npcNames.map(String) : [];
   const toMonster = (v: unknown) => { const t = typeof v === 'string' ? v.trim() : ''; return !t ? '' : monsterNames.find((n: string) => n === t) || monsterNames.find((n: string) => n.includes(t) || t.includes(n)) || ''; };
   // By full name, or a telling word standing on its own (monsters.ts namesFoe); a boss only by its full name.
   const foeInScene = (t: string) => monsterNames.find((n: string) => t.includes(n)) || monsterNames.find((n: string) => !(state.monsters || []).find((m: { name?: unknown; boss?: unknown }) => m?.name === n && m?.boss) && namesFoe(t, n));
   const sceneText = String(data.text || '');
   // A fight in the scene is the bookkeeper's ambush (user 2026-11-26): the game no longer reads attack words or a monster's name
   // in the text (a rumour that wolves "모습을 드러냈던" place opened a fight).
-  const ambush = mode ? '' : toMonster(data.ambush) || foeInScene(String(data.ambush || '')) || '';
+  const asked = typeof data.ambush === 'string' ? data.ambush.trim() : '';
+  const ambush = mode ? '' : toMonster(asked) || foeInScene(asked) || people.find((n: string) => n === asked) || '';
   const trainableIds = Array.isArray(state.trainableStats) ? state.trainableStats.map((t: { id?: unknown }) => String(t?.id || '')) : [];
   const trained = !mode && Array.isArray(data.trained) ? data.trained.filter((id: unknown): id is string => typeof id === 'string' && trainableIds.includes(id)).slice(0, 2) : [];
   const xpGain = typeof data.xpGain === 'string' && ['minor', 'deed', 'event'].includes(data.xpGain) ? data.xpGain : '';
   const reputationDelta = typeof data.reputationDelta === 'number' && Number.isFinite(data.reputationDelta) ? Math.max(-5000, Math.min(5000, Math.round(data.reputationDelta))) : 0;
-  const goldDelta = goldOf(data, [body.action, String(body.sceneText || '').split(/\n\s*-{3,}/)[0], data.text, data.line].map(v => String(v || '')).join('\n'));
+  const goldDelta = goldOf(data, [body.action, splitTail(String(body.sceneText || ''))[0], data.text, data.line].map(v => String(v || '')).join('\n'));
   const profileNames = Array.isArray(state.npcProfiles) ? state.npcProfiles.map((p: { name?: unknown }) => String(p?.name || '')) : [];
   const cast = [...new Set([...profileNames, ...(Array.isArray(state.knownNpcs) ? state.knownNpcs.map(String) : [])])].filter(Boolean);
   // Only this world's people (the ones with portraits) go on stage or into the relations; a name made up in a scene does not
@@ -76,7 +80,7 @@ export function checkReply(c: Ctx) {
   const completedQuests = questStrings(data.completedQuests), failedQuests = questStrings(data.failedQuests);
   // A giver outside the known cast (an unnamed extra) is dropped, like any other invented person.
   const addQuests = (Array.isArray(data.addQuests) ? data.addQuests : []).map((x: unknown) => typeof x === 'string' ? { text: x, giver: '' } : x && typeof x === 'object' ? { text: String((x as { text?: unknown; quest?: unknown }).text || (x as { quest?: unknown }).quest || ''), giver: String((x as { giver?: unknown }).giver || '') } : null)
-    .filter((q: { text: string; giver: string } | null): q is { text: string; giver: string } => !!q && !!q.text.trim() && !FOREIGN_SCRIPT.test(q.text)).map((q: { text: string; giver: string }) => ({ text: q.text.trim().slice(0, 80), giver: (Array.isArray(state.knownNpcs) ? state.knownNpcs : []).includes(q.giver.trim()) ? q.giver.trim() : '' })).slice(0, 3);
+    .filter((q: { text: string; giver: string } | null): q is { text: string; giver: string } => !!q && !!q.text.trim() && !FOREIGN_SCRIPT.test(q.text)).map((q: { text: string; giver: string }) => ({ text: q.text.trim().slice(0, 80), giver: [...(Array.isArray(state.knownNpcs) ? state.knownNpcs : []), ...(Array.isArray(data.presentNpcs) ? data.presentNpcs : []), data.talkTo, partner].includes(q.giver.trim()) ? q.giver.trim() : '' })).slice(0, 3);
   const rawEnemy = data.enemy && typeof data.enemy === 'object' ? data.enemy : null;
   // A built-in NPC always fights at its sheet tier; anyone else gets the tier the GM judged from their profile.
   const sheetPower = Number(sheets[partner]?.power);

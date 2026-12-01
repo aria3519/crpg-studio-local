@@ -60,9 +60,8 @@ export const ART_STAND_IN: Record<string, string> = {
 // Places whose name or description sounds dangerous (forests, ruins, gates...) can ambush the player.
 export const isDangerous = (genre: string, place: string) => rosterOf(genre).danger.test(place);
 
-// Random ambush on arrival: only non-boss foes that live there, and nothing far beyond the player's level.
+// A foe that lives at a place (test command 몬스터 인카운트, debugFoe): only non-boss foes there, nothing far beyond the player's level.
 // recent: foes fought lately (newest first); they are skipped while anything else fits, so fights don't repeat.
-export const ENCOUNTER_CHANCE = 0.4;
 export const pickEncounter = (genre: string, place: string, playerLevel: number, rand = Math.random, recent: string[] = [], banned: string[] = []): Foe | undefined => {
   const roster = rosterOf(genre);
   const tags = Object.entries(roster.habitats).filter(([, re]) => re.test(place)).map(([tag]) => tag);
@@ -92,10 +91,3 @@ export const foeInText = (genre: string, text: string): Foe | undefined => {
   return foes.find(f => text.includes(f.name)) || foes.filter(f => !f.boss).find(f => namesFoe(text, f.name));
 };
 
-// A 토벌 quest naming a foe that lives here makes that foe the one waiting at this place.
-export const HUNT_CHANCE = 0.7;
-export const huntTarget = (genre: string, place: string, quests: string[]): Foe | undefined => {
-  const roster = rosterOf(genre);
-  const tags = Object.entries(roster.habitats).filter(([, re]) => re.test(place)).map(([tag]) => tag);
-  return roster.foes.find(f => !f.boss && f.habitat.some(h => tags.includes(h)) && quests.some(q => q.includes(f.name)));
-};

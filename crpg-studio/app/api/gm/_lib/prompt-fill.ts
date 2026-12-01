@@ -7,10 +7,10 @@ import { alignEngineRules } from '../../../_lib/engine-rules';
 
 type Ctx = {
   body: GmBody; state: GmState; mode: string; partner: string; playerVoice: string; talkTurns: number;
-  lastReply: boolean; decided: boolean; combat: Record<string, any> | null; itemUse: string; early: boolean; wild: boolean; prewritten: string;
+  lastReply: boolean; decided: boolean; combat: Record<string, any> | null; itemUse: string; early: boolean; prewritten: string;
 };
 export function fillSystem(c: Ctx) {
-  const { state, mode, body, partner, playerVoice, talkTurns, lastReply, decided, combat, itemUse, early, wild, prewritten } = c;
+  const { state, mode, body, partner, playerVoice, talkTurns, lastReply, decided, combat, itemUse, early, prewritten } = c;
   const modeRules = mode === 'talk' ? [
     // 에드리아 closed a report with "이제 다음 행동은 무엇입니까?": the game master's question leaking into an NPC.
     `${partner}는 게임 진행자가 아닙니다. "다음 행동은 무엇입니까?"·"어떻게 하시겠습니까?"·"무엇을 하시겠습니까?"처럼 플레이어에게 다음 행동을 고르라는 진행자식 질문으로 말을 끝내지 마세요. 묻는다면 ${partner}가 이야기 속에서 실제로 궁금해할 구체적인 것(본 것, 가진 물건, 누구에게 들었는지)만 묻거나, 명령·부탁·정보로 끝내세요.`,
@@ -28,7 +28,7 @@ export function fillSystem(c: Ctx) {
   // Test commands from the creator bypass causality so features can be exercised directly.
   const debugRules = body.debug === true && !mode ? [
     '지금 playerAction은 제작자의 테스트 명령입니다. 세계관의 인과·확률·조건·판정을 모두 무시하고 적힌 일이 그대로 즉시 일어난 것으로 처리하세요. 거절하거나 조건을 요구하지 마세요.',
-    '명령에 맞게 상태 필드를 직접 바꾸세요: 아이템은 addItems/removeItems, HP는 hpDelta, 기록은 addFlags, 인물 등장은 presentNpcs, 몬스터·적대 무리 등장은 ambush에 currentState.monsters의 정확한 이름(가장 가까운 것)(currentState.storyFoe는 이야기가 기다리는 싸움: 이번 장면에서 그 적이 주인공에게 덤벼들었으면 ambush에 storyFoe.name), 관계는 relationshipUpdates, 레벨 변경은 setLevel(1~100 숫자), 현재 맵 안의 장소 이동은 currentState.locations의 정확한 id를 moveToPinId로 반환합니다. check는 null입니다.',
+    '명령에 맞게 상태 필드를 직접 바꾸세요: 아이템은 addItems/removeItems, HP는 hpDelta, 기록은 addFlags, 인물 등장은 presentNpcs, 몬스터·적대 무리 등장은 ambush에 currentState.monsters의 정확한 이름(가장 가까운 것)(currentState.storyFoes는 이야기가 기다리는 싸움들: 이번 장면에서 그 가운데 한 적이 주인공에게 덤벼들었으면 ambush에 그 name), 관계는 relationshipUpdates, 레벨 변경은 setLevel(1~100 숫자), 현재 맵 안의 장소 이동은 currentState.locations의 정확한 id를 moveToPinId로 반환합니다. check는 null입니다.',
   ] : [];
   const system = [
     '당신은 한국어 CRPG의 AI GM입니다. 플레이어의 대사·의지·중요 선택을 임의 확정하지 마세요.',
@@ -86,20 +86,18 @@ export function fillSystem(c: Ctx) {
     ...(early ? ['프롬프트에서 가져온 시작 장비의 원문 능력과 조건:\n' + JSON.stringify(body.ruleEquipment || []).slice(0, 4000)] : []),
     ...(!!String(body.prologue || '').trim() ? ['게임 프롤로그:\n' + String(body.prologue || '').slice(0, 5000)] : []),
     // Monsters only where they can turn up; asking for a roll and using one are told apart.
-    ...(wild && !!prewritten ? ['currentState.monsters는 이 세계관에 존재하는 적대 몬스터·적대 무리 목록입니다. 몬스터는 처음부터 사람과 적대이며 NPC가 아닙니다: presentNpcs와 relationshipUpdates에 넣지 말고 대화 상대로 만들지 마세요. 목록에 없는 몬스터를 지어내거나 다른 세계관의 존재(무협에 고블린·드래곤, 판타지에 강시 등)를 등장시키지 마세요.'] : []),
-    ...(wild && !prewritten ? ['currentState.monsters는 이 세계관에 존재하는 적대 몬스터·적대 무리 목록입니다. 몬스터는 처음부터 사람과 적대이며 NPC가 아닙니다: presentNpcs와 relationshipUpdates에 넣지 말고 대화 상대로 만들지 마세요. 목록에 없는 몬스터를 지어내거나 다른 세계관의 존재(무협에 고블린·드래곤, 판타지에 강시 등)를 등장시키지 마세요. 이야기상 습격이 자연스러울 때(위험한 곳에서 방심, 추적당함, 함정, 사건의 결과)만 ambush에 목록의 정확한 이름 하나를 넣으세요. 그러면 게임 코드가 곧바로 전투를 시작하니 서술은 습격 직전에서 멈추세요. boss:true인 존재는 메인 사건의 클라이맥스에서만 씁니다. 평범한 장면은 ambush를 빈 문자열로 두세요.'] : []),
+    ...(prewritten ? ['currentState.monsters는 이 세계관에 존재하는 적대 몬스터·적대 무리 목록입니다. 몬스터는 처음부터 사람과 적대이며 NPC가 아닙니다: presentNpcs와 relationshipUpdates에 넣지 말고 대화 상대로 만들지 마세요. 목록에 없는 몬스터를 지어내거나 다른 세계관의 존재(무협에 고블린·드래곤, 판타지에 강시 등)를 등장시키지 마세요.'] : []),
+    ...(!prewritten ? ['currentState.monsters는 이 세계관에 존재하는 적대 몬스터·적대 무리 목록입니다. 몬스터는 처음부터 사람과 적대이며 NPC가 아닙니다: presentNpcs와 relationshipUpdates에 넣지 말고 대화 상대로 만들지 마세요. 목록에 없는 몬스터를 지어내거나 다른 세계관의 존재(무협에 고블린·드래곤, 판타지에 강시 등)를 등장시키지 마세요. 이야기상 습격이 자연스러울 때(위험한 곳에서 방심, 추적당함, 함정, 사건의 결과)만 ambush에 목록의 정확한 이름 하나를 넣으세요. 그러면 게임 코드가 곧바로 전투를 시작하니 서술은 습격 직전에서 멈추세요. boss:true인 존재는 메인 사건의 클라이맥스에서만 씁니다. 평범한 장면은 ambush를 빈 문자열로 두세요.'] : []),
     ...(!!prewritten && !!body.diceResult ? ['diceResult가 제공되면 이미 확정된 판정입니다. 같은 행동에 주사위를 다시 요청하지 말고 check:null을 반환하세요. 판정은 뒤의 일을 바꿀 뿐 경험치·골드·명성을 주거나 빼앗지 않고, 실패의 HP 피해는 게임이 판정의 무게로 정하니 xpGain·goldMoves·reputationDelta·hpDelta·removeItems는 비워 둡니다.'] : []),
     ...(!prewritten && !!body.diceResult ? ['diceResult가 제공되면 이미 확정된 판정입니다. 같은 행동에 주사위를 다시 요청하지 말고 check:null을 반환하세요. 성공/실패는 diceResult.success를 반드시 따르고, diceResult.onSuccess/onFailure에 미리 약속한 결과를 실제로 일으키세요. 성공은 눈에 보이는 이득(새 단서·물건 addItems·목표 진척·적보다 유리한 위치)이고, 실패는 눈에 보이는 대가(들켜서 ambush 습격, 호감도 하락, 적이 먼저 움직임)입니다. 판정은 뒤의 일을 바꿀 뿐 경험치·골드·명성을 주거나 빼앗지 않고, 실패의 HP 피해는 게임이 판정의 무게로 정하니 xpGain·goldMoves·reputationDelta·hpDelta·removeItems는 비워 둡니다. "아무 일도 일어나지 않았다"로 끝내지 마세요. 실패해도 이야기는 대가를 치르고 앞으로 나아갑니다.'] : []),
     ...(!prewritten && !body.diceResult ? ['D20은 플레이어가 고른 행동 자체가 위험하거나 남과 겨루는 일일 때만 요청합니다(잠입, 추격, 함정 해제, 절벽 오르기, 거짓말·협박, 억지로 문 열기 등). 이동·도착, 장소에 들어가기, 평범한 대화, 정가 거래, 둘러보기·소리 듣기에는 절대 요청하지 않습니다.'] : []),
     ...(!prewritten && !body.diceResult ? ['판정이 필요하면 text에 지금 무엇이 위험하고 왜 굴리는지를 한두 문장으로 분명히 쓰고, check에 {ability,label,weight,impact,reason,success,failure}을 반환하세요. 판정은 그 결과가 뒤의 사건을 바꿀 때만 겁니다: impact는 "combat"(바로 이어질 싸움을 유리하거나 불리하게 시작), "later"(두세 장면 뒤에 그 결과가 주인공에게 돌아옴), "boss"(최종 적과의 싸움에 대비가 됨) 중 하나이고, weight는 "normal"·"big"·"decisive"(어려울수록 큰 것이 걸림) 중 하나입니다. 어느 impact에도 해당하지 않는 작은 시도는 판정 없이 해냅니다. success는 성공하면 얻는 구체적인 것(예: 사냥꾼보다 먼저 흔적을 찾아 은신처 위치를 알아냄), failure는 실패하면 치르는 구체적인 대가(예: 덫에 걸려 HP 피해, 적에게 들켜 습격당함)로 각 40자 이내입니다. ability는 currentState.characterValues에 존재하는 숫자형 능력치 ID 중 하나여야 합니다. 이 판정에 이름 있는 어떤 사람의 믿음이 걸렸으면(실패하면 그 사람이 실망하거나 의심함) checkPerson에 그 사람의 실제 이름을, 아니면 빈 문자열을 넣습니다. 판정 요청 단계에서는 성공·실패·피해·보상·이동을 확정하지 말고 변경 필드를 비우세요. 판정이 필요 없으면 check:null입니다.'] : []),
-    ...(!prewritten && state.safePlace === true ? ['지금 있는 곳은 안전한 곳(마을·도시 안)입니다. 몬스터 습격(ambush)을 넣지 마세요(currentState.storyFoe가 이번 장면에서 덤벼든 것은 예외).'] : []),
     ...(!prewritten && !mode && body.interfere === true ? ['방해 사건: 이번 장면에서 플레이어와 적대하는 세력(메인 사건의 흑막 쪽, 또는 플레이어가 척진 세력·인물)이 플레이어의 일을 방해합니다. 지금 상황과 장소에 맞는 것 하나만 고르세요: 미행·감시가 드러남, 협박 편지나 경고, 증인·거래 상대가 매수되거나 입막음당함, 가진 단서·물건을 도둑맞거나 망가짐, 나쁜 소문이 돌아 명성 하락(reputationDelta -20~-80), 가려던 곳의 출입이 막힘, 하수인 무리나 자객의 습격(ambush에 currentState.monsters 중 사람 무리·자객 계열 하나, boss:true는 금지). 흑막의 정체와 이름은 드러내지 말고 하수인·흔적·소문으로만 보이게 하세요. 방해는 진행을 막는 벽이 아니라 대가와 위험을 더하는 일이니, 이번 장면 choices 중 하나는 방해에 맞서거나 피하는 행동으로 넣으세요.'] : []),
     ...modeRules,
     ...debugRules,
     ...(prewritten && mode === 'talk' ? ['이번 대화의 대답은 이미 쓰여 플레이어에게 보였습니다(sceneText: "---" 위는 상대의 말, 아래는 주인공의 다음 말 후보나 [대화 끝]). 대답을 새로 쓰지 말고 line·text·playerLine·nextAction은 빈 문자열, choices는 빈 배열로 두세요. sceneText에서 실제로 오간 일에 맞게 나머지 필드만 채우세요: relationshipUpdates(이번에 처음 직접 만난 사람만 {name, met:true, relation}), npcVoices.'] : []),
     ...(prewritten && !mode ? ['이번 장면의 본문은 이미 쓰여 플레이어에게 보였습니다(sceneText, "---" 아래는 선택지나 판정). 장면을 새로 쓰지 말고 text는 빈 문자열, choices는 빈 배열, check는 null로 두세요. sceneText에서 실제로 일어난 일에 맞게 나머지 필드만 채우세요: addFlags, relationshipUpdates(이번에 처음 직접 만난 사람만 {name, met:true, relation}), npcVoices, imageKey. 골드·물건·호감·명성·경험·단련·HP·목표·등장 인물·습격은 sceneText 아래의 표시를 게임이 읽으니 채우지 않습니다.'] : []),
     '응답은 위에서 정한 JSON 객체 하나만 반환하고, 본문·선택지·대사는 자연스러운 한국어로 씁니다.',
-    ...(body.recentCheck === true ? ['직전 행동들에서 이미 주사위를 굴렸습니다. 이번 장면에서는 check를 요청하지 말고 결과를 바로 서술하세요.'] : []),
   ].join('\n\n');
   return system;
 }

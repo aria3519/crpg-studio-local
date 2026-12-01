@@ -1,10 +1,10 @@
 // One turn's GM reply applied to the session: HP, items, people, goals, rewards, the log, and whatever the scene sets
 // on the player next (a monster, a hostile NPC). Pure: no React, no network. The play screen applies the result and
 // shows the effects; tests replay recorded replies through it (tests/turn.test.ts).
-import { asYou, registerFor, REGISTERS, type Register, withSettled, beatNamed, passedBy, talkStartIndex, metNames, NPC_LOOKS, relationOf, heroFits, wasTold, wearNew, rollOutcome, timeOfDay, storyFight, gritOf, goalPath, preparedGoal, currentGoalOf, alikeQuest, FIRST_LIKE_MAX, dismissTemps, storyFoes, foeLevel, withStory, storyProgress, storyPointsOf, finalBoss, weightOf, questStakes, questWeight, MapPin, cityPlaces, cityOfPlace, defaultMapGenre, defaultCharacterConfig, Game, DiceResult, Session, TALK_LIMIT, EVENT_XP_GAP, talkTurns, questsOf, QUEST_REPUTATION, startGold, applyQuests, clampAffection, attitudeTier, REPUTATION_STEP, clampReputation, reputationRank, formatReputation, knownNpcNames, makeId, AFTERMATH, reachablePins, d, startCombat, debugFoe, HOSTILE_AFFECTION, CLASH_GAP, maxManaOf, maxHpOf, growthFields, growStats, withXp, storyEnds, TALK_ACCEPT, rewardBase, regionWhere, playerActs, HP_REGEN_TURN, restReason, QuestClear, battleIntro, josa, talkEntries, withPlayerLine, QUEST_GOLD, AFFECTION_STEP, AFFECTION_UNIT, AFFECTION_GAIN, MANA_REGEN_TURN, train } from './core';
+import { asYou, registerFor, REGISTERS, type Register, withSettled, beatNamed,  talkStartIndex, metNames, NPC_LOOKS, relationOf, heroFits, wasTold, wearNew, rollOutcome, timeOfDay,  gritOf, goalPath, preparedGoal, currentGoalOf, alikeQuest, sameQuest, PARTY_LIMIT, npcLevel, joinTemp, FIRST_LIKE_MAX, dismissTemps, storyFoes, foeLevel, withStory, storyProgress, storyPointsOf, finalBoss, weightOf, questStakes, questWeight, MapPin, cityPlaces, cityOfPlace, defaultMapGenre, defaultCharacterConfig, Game, DiceResult, Session, TALK_LIMIT, talkTurns, questsOf, QUEST_REPUTATION, startGold, applyQuests, clampAffection, attitudeTier, REPUTATION_STEP, clampReputation, reputationRank, formatReputation, knownNpcNames, makeId, AFTERMATH, reachablePins, d, startCombat, debugFoe, HOSTILE_AFFECTION, CLASH_GAP, maxManaOf, maxHpOf, growthFields, growStats, withXp, storyEnds, TALK_ACCEPT, rewardBase, regionWhere, playerActs, HP_REGEN_TURN, QuestClear, battleIntro, josa, talkEntries, withPlayerLine, QUEST_GOLD, AFFECTION_STEP, AFFECTION_UNIT, AFFECTION_GAIN, MANA_REGEN_TURN, train } from './core';
 import type { Beat } from '../quest-beats';
 import { GRADE_LABELS, KIND_LABELS, SKILLS, infoOf, gearOf, bonusText, skillText, enemyGear, gradeForTier, dropChance, rollGrade, rollSkill, randomGearKind, gearName, POTIONS, healShareOf, enemySkill, enemySkillText, type EnemySkill, type Grade, type ItemInfo, type ItemKind, type Equipped } from '../items';
-import { foesOf, findFoe, trophyOf, foeImage, isFoeName, isDangerous, pickEncounter, ENCOUNTER_CHANCE, huntTarget, HUNT_CHANCE, foeInText, wordIn, type Foe } from '../monsters';
+import { foesOf, findFoe, trophyOf, foeImage, isFoeName, pickEncounter, foeInText, wordIn, type Foe } from '../monsters';
 import { POWER_TIERS, MAX_POWER, MAX_LEVEL, foeLevelRange, enemyStats, levelBonus, gainXp, xpToNext, storyLevel, storyLevelAt, xpToReach, battleXp, questXp, deedXp, levelForTier, tierOfLevel, encounterLevel, companionStats } from '../progression';
 
 
@@ -33,7 +33,8 @@ export function applyReply(game: Game, current: Session, data: any, message: str
   // gold the player handed over or took in a deal that named the amount; gear is paid by the game alone. Fame is the writer's [명성] (2026-12-01: zeroed here, every [명성] was lost).
   if (!debug) {
     const max = maxHpOf(game, current), hpSaid = Number(data.hpDelta) || 0;
-    data.hpDelta = current.mode === 'combat' ? data.hpDelta : current.mode === 'talk' || aftermath || settle ? 0
+    data.hpDelta = current.mode === 'combat' ? data.hpDelta : current.mode === 'talk' || settle ? 0
+      : aftermath ? Math.max(0, Math.min(Math.round(max * 0.3), Math.trunc(hpSaid)))
       : Math.max(Math.min(-1, -Math.round(max * 0.2)), Math.min(Math.round(max * 0.3), Math.trunc(hpSaid)));
     // Scene harm stops at 1: only a fight kills.
     if (data.hpDelta < 0 && current.mode !== 'combat') data.hpDelta = Math.max(data.hpDelta, 1 - current.hp);
@@ -67,9 +68,8 @@ export function applyReply(game: Game, current: Session, data: any, message: str
     // Natural recovery on a calm turn: no fight, no threat, and the scene didn't hurt the player.
     const hpBeforeRest = hp;
     if (!settle && current.mode !== 'combat' && !current.threat && hp > 0 && hp >= current.hp && hp < maxHpOf(game, current)) hp = Math.min(maxHpOf(game, current), hp + Math.max(1, Math.round(maxHpOf(game, current) * HP_REGEN_TURN)));
-    // The recovery is told as something that happened in the scene (catching breath in a talk, a warm bowl in town,
-    // binding a cut in the wild), not as a bare number.
-    const restNote = hp > hpBeforeRest ? `시스템: ${restReason(current.mode === 'talk' ? 'talk' : isDangerous(defaultMapGenre(game), regionWhere(game, current)) ? 'wild' : 'town', current.log.filter(l => / · HP \d+ → \d+$/.test(l)).length)} · HP ${hpBeforeRest} → ${hp}` : '';
+    // The recovery is a number line (G30): the game no longer makes up how it happened (a bowl of soup in town, by the place name).
+    const restNote = hp > hpBeforeRest ? `시스템: 숨을 돌려 회복 · HP ${hpBeforeRest} → ${hp}` : '';
     // The drink line shows what the potion did; the rest note after it shows the calm turn's own recovery.
     const drinkNote = !drunk.length ? '' : hpBeforeRest > current.hp ? `시스템: 사용 — ${drunk.join(', ')} · HP ${current.hp} → ${hpBeforeRest}` : `시스템: 사용 — ${drunk.join(', ')}`;
     for (const item of add) if (item.length <= 80) inventory.push(item);
@@ -121,9 +121,14 @@ export function applyReply(game: Game, current: Session, data: any, message: str
     // [소지품: 인장 반지] twice in one talk, 2026-11-20).
     // A step is done when the writer says it wrote it out ([단계 완료]), and only then (user 2026-11-27). The writer already told
     // what it brought, so the game keeps it in delivered, not in a line of its own (that told it twice).
+    // A beat that went another way comes with what happened instead ("줄 | 실제로는: …"): goalPath shows that as what happened.
     const stepsTold: string[] = debug ? [] : Array.isArray(data.stepDone) ? data.stepDone.map(String) : data.stepDone === true ? [''] : [];
-    const judged: Beat[] = [];
-    for (const t of stepsTold) { const b = beatNamed(game, { ...current, delivered: [...(current.delivered || []), ...judged.map(x => x.then)] }, t); if (b && !judged.includes(b)) judged.push(b); }
+    const judged: Beat[] = [], beatNotes = { ...(current.beatNotes || {}) };
+    for (const said of stepsTold) {
+      const [t, note = ''] = said.split(/\s*\|\s*실제로는\s*[:：]?\s*/);
+      const b = beatNamed(game, { ...current, delivered: [...(current.delivered || []), ...judged.map(x => x.then)] }, t);
+      if (b && !judged.includes(b)) { judged.push(b); if (note.trim()) beatNotes[b.then] = note.trim().slice(0, 200); }
+    }
     const turnLog = settle ? current.log : [...withPlayerLine(current.log, current.mode === 'talk' ? data.playerLine : ''), ...(current.mode === 'talk' && current.talkNpc && !data.talkLeft ? [...talkEntries(current.talkNpc, data)] : [`GM: ${String(data.text || 'GM 응답이 없습니다.')}`])];
     // The opening reply (the player hasn't said anything yet) never ends a talk.
     const talking = current.mode === 'talk' && !!current.talkNpc ? talkTurns({ ...current, log: turnLog }) : 0;
@@ -136,20 +141,20 @@ export function applyReply(game: Game, current: Session, data: any, message: str
     // A job the hero took in a talk is the writer's [대화 끝: … | 맡은 일], the one say on it (the bookkeeper's own list there was a second):
     // 레지나's 창고와 부엌 정리 was taken, the bookkeeper's addQuests came back empty, and her story never started (2026-11-23).
     const taken = current.mode === 'talk' && current.talkNpc && typeof data.task === 'string' && data.task ? [{ text: data.task, giver: current.talkNpc }] : [];
-    const addQuests = [...(current.mode !== 'talk' && Array.isArray(data.addQuests) ? data.addQuests : []), ...taken].flatMap((x: unknown) => { const giver = offeredBy(x), q = preparedGoal(game, current, offerText(x), closing); return q ? [{ text: q, giver }] : []; }).filter((o, i, all) => all.findIndex(p => p.text === o.text) === i);
+    const addQuests = [...(Array.isArray(data.addQuests) ? data.addQuests : []), ...taken].flatMap((x: unknown) => { const giver = offeredBy(x), q = preparedGoal(game, current, offerText(x), closing); return q ? [{ text: q, giver }] : []; }).filter((o, i, all) => all.findIndex(p => p.text === o.text) === i);
     const questLog0 = applyQuests(questsOf(current), { ...data, addQuests }, current.questGivers || {});
     // The hidden task (a talk's settled job) ends quietly when the GM closes it: no goal line, no purse.
     const taskText = current.task?.text || '', taskEnds = !!taskText && [data.completedQuests, data.failedQuests].flat().some((c: unknown) => typeof c === 'string' && (c.trim() === taskText || alikeQuest(taskText, c.trim())));
     // A quest with no recorded giver (the story's opening main quest) that closes in a talk counts the talk partner as its giver.
-    const questLog = { ...questLog0, doneGivers: questLog0.doneGivers.map(g => g || (current.mode === 'talk' ? current.talkNpc || '' : '')) };
+    // Who gave a goal is what the writer said when it was taken ([맡음 … | 맡긴 사람]); the talk partner no longer stands in (G24).
+    const questLog = questLog0;
     // The writer's [끝남] decides a goal is done; the game pays it by its weight (user 2026-12-01: like the main quest).
     const questPays = questLog.done.map(q => questStakes(questWeight(game, q), current.level || 1));
     const questSum = (k: 'xp' | 'gold' | 'rep') => questPays.reduce((a, p) => a + p[k], 0);
     const exercised = Array.isArray(data.trained) ? data.trained.filter((id: unknown): id is string => typeof id === 'string' && growthFields(game).some(f => f.id === id)).slice(0, 2) : [];
-    // What the game pays a person (a finished job, a roll about them) replaces the bookkeeper's change for them this turn;
-    // stacked, one turn moved someone three times over.
-    const gamePaid = new Set<string>();
-    const pay = (name: string, by: number) => { const i = relationships.findIndex(p => p.name.trim() === name.trim()); if (i < 0) return; const was = (current.relationships || []).find(r => r.id === relationships[i].id); const base = gamePaid.has(name) || !was ? relationships[i].affection : was.affection; gamePaid.add(name); relationships[i] = { ...relationships[i], affection: clampAffection(base + by) }; };
+    // A roll with someone's trust on it costs goodwill by the dice (a number), added to whatever the writer's [호감] moved for
+    // them this turn (G27): it used to replace the writer's change.
+    const pay = (name: string, by: number) => { const i = relationships.findIndex(p => p.name.trim() === name.trim()); if (i >= 0) relationships[i] = { ...relationships[i], affection: clampAffection(relationships[i].affection + by) }; };
     // A talk's [명성] is the writer's (it is told a deed told again was paid when done); the talk writer has no [성장].
     if (current.mode === 'talk') data.xpGain = undefined;
     const repDelta = (typeof data.reputationDelta === 'number' && Number.isFinite(data.reputationDelta) ? Math.max(-REPUTATION_STEP, Math.min(REPUTATION_STEP, Math.round(data.reputationDelta))) : 0) + questSum('rep');
@@ -181,7 +186,6 @@ export function applyReply(game: Game, current: Session, data: any, message: str
     // Who was dealt with is cleared by the game's own moves (moveTo, walkInTown), never by a heading.
     const handledBefore = current.handledNpcs || [];
     const talkTo = !current.mode && typeof data.talkTo === 'string' ? data.talkTo : '';
-    const passed = passedBy(current);
     const stageNpcs = current.mode ? (current.sceneNpcs || []) : talkTo ? [...new Set([talkTo, ...sceneNpcs])].slice(0, 3) : [...new Set([...sceneNpcs.filter(n => !(current.party || []).includes(n) && !isFoeName(defaultMapGenre(game), n))])].slice(0, 3);
     // A test action may also teleport within the current map.
     const debugPin = debug && typeof data.moveToPinId === 'string' ? (game.maps || []).find(m => m.id === current.mapId)?.pins.find(p => p.id === data.moveToPinId && p.id !== current.pinId && p.kind !== 'event' && p.kind !== 'exit') : undefined;
@@ -210,24 +214,34 @@ export function applyReply(game: Game, current: Session, data: any, message: str
     // (user 2026-11-30: save points only at the story's key points).
     const marked = judged.length > 0 || questLog.added.length + questLog.done.length + questLog.failed.length > 0;
     // The goal followed from now on is the writer's [목표:] (user 2026-12-01); the game no longer picks one when goals come or go.
-    const said = typeof data.focusGoal === 'string' ? data.focusGoal : '', focusTo = said ? questLog.quests.find(q => q === said) || questLog.quests.find(q => alikeQuest(q, said)) : undefined;
+    const said = typeof data.focusGoal === 'string' ? data.focusGoal : '', focusTo = said ? questLog.quests.find(q => sameQuest(q, said)) : undefined;
     // Where people were last seen: the place this scene or talk is at (npcWhereabouts). 에드리아 was met in a talk at 7번 부두.
     const seenAt = current.scenePlace || (game.maps || []).find(m => m.id === current.mapId)?.pins.find(p => p.id === current.pinId)?.name || '';
     const seenNow = current.mode === 'talk' && current.talkNpc ? [current.talkNpc] : !current.mode ? stageNpcs : [];
     const npcSeen = seenAt && seenNow.length ? { npcSeen: { ...(current.npcSeen || {}), ...Object.fromEntries(seenNow.map(n => [n, seenAt])) } } : {};
-    const result: Session = dismissTemps({ ...train(current, exercised), ...npcSeen, ...(marked ? { savePoint: true } : {}), ...(Array.isArray(data.settled) && data.settled.length ? { settled: withSettled(current.settled, data.settled) } : {}), choiceDest, choiceTalk, choiceFight, delivered, ...(spoken ? { heroRegister: { ...(current.heroRegister || {}), [partnerNow]: spoken } } : {}), ...(taskEnds ? { task: undefined } : {}), typed: undefined, ...(!current.mode ? { talkPurpose: talkTo && doing ? { npc: talkTo, action: doing, ...(sought ? { sought: true } : {}) } : undefined } : {}), ...(manaMax > 0 && !gritOf(game, current) && current.mode !== 'combat' && !settle ? { mana: Math.min(manaMax, (current.mana ?? manaMax) + Math.round(manaMax * MANA_REGEN_TURN)) } : {}), npcVoices, relationships: relationships.map(r => (current.relationships || []).some(p => p.id === r.id) ? { ...r, relation: relationOf(game, party, r) } : r), quests: questLog.quests, questGivers: questLog.givers, ...(focusTo ? { focus: focusTo, focusAt: current.log.length } : {}), reputation, characterGold, party, npcCombat, goalCompleted, sceneNpcs: stageNpcs, handledNpcs: debug ? handledNpcs.filter(n => !stageNpcs.includes(n)) : handledNpcs, combat, suggestedActions: nextActions, hp, inventory, flags, activeImageKey, ...(debugPin ? { pinId: debugPin.id } : {}),
+    const result: Session = dismissTemps({ ...train(current, exercised), ...npcSeen, ...(marked ? { savePoint: true } : {}), ...(Array.isArray(data.settled) && data.settled.length ? { settled: withSettled(current.settled, data.settled) } : {}), ...(judged.length ? { beatNotes } : {}), choiceDest, choiceTalk, choiceFight, delivered, ...(spoken ? { heroRegister: { ...(current.heroRegister || {}), [partnerNow]: spoken } } : {}), ...(taskEnds ? { task: undefined } : {}), typed: undefined, ...(!current.mode ? { talkPurpose: talkTo && doing ? { npc: talkTo, action: doing, ...(sought ? { sought: true } : {}) } : undefined } : {}), ...(manaMax > 0 && !gritOf(game, current) && current.mode !== 'combat' && !settle ? { mana: Math.min(manaMax, (current.mana ?? manaMax) + Math.round(manaMax * MANA_REGEN_TURN)) } : {}), npcVoices, relationships: relationships.map(r => (current.relationships || []).some(p => p.id === r.id) ? { ...r, relation: relationOf(game, party, r) } : r), quests: questLog.quests, questGivers: questLog.givers, ...(focusTo ? { focus: focusTo, focusAt: current.log.length } : {}), reputation, characterGold, party, npcCombat, goalCompleted, sceneNpcs: stageNpcs, handledNpcs: debug ? handledNpcs.filter(n => !stageNpcs.includes(n)) : handledNpcs, combat, suggestedActions: nextActions, hp, inventory, flags, activeImageKey, ...(debugPin ? { pinId: debugPin.id } : {}),
       log: [...turnLog, ...(current.mode === 'combat' && current.combat?.round === 0 && combat ? [battleIntro(combat, hp, maxHpOf(game, current))] : []), ...(drinkNote ? [drinkNote] : []), ...(restNote ? [restNote] : []), ...(debugPin ? [`시스템: [테스트] ${debugPin.name}${josa(debugPin.name, '로')} 이동했습니다.`] : []), ...questLog.done.map((q, i) => `시스템: 목표 완료 — ${q}${questLog.doneGivers[i] ? ` (의뢰인 ${questLog.doneGivers[i]})` : ''}`), ...questLog.failed.map(q => `시스템: 목표 실패 — ${q}`), ...affectionNotes.map(n => `시스템: ${n}`), ...(repDelta ? [`시스템: 명성 ${formatReputation(repDelta)} (${reputation.toLocaleString('ko-KR')} · ${reputationRank(reputation)})`] : []), ...(goldDelta ? [`시스템: 골드 ${goldDelta > 0 ? '+' : ''}${goldDelta} (보유 ${characterGold.toLocaleString('ko-KR')})`] : []), ...deserters.map(n => `시스템: ${n}${josa(n, '이')} 일행을 떠납니다.`),...questLog.added.map(q => `시스템: 새 목표 — ${q}`), ...(hp !== current.hp && !restNote && !drinkNote ? [`시스템: HP ${current.hp} → ${hp}`] : []),...(add.length ? [`시스템: 획득 — ${add.join(', ')}`] : []), ...(remove.filter((x: string) => !drunk.includes(x)).length ? [`시스템: 사용 — ${remove.filter((x: string) => !drunk.includes(x)).join(', ')}`] : []), ...(goalCompleted && !current.goalCompleted ? ['시스템: 최종 목표 달성 — 게임 완료'] : [])] });
     // Experience: deeds the GM recognised, plus every quest finished this turn.
     const lv = current.level || 1;
-    const acts = current.log.filter(e => e.startsWith('플레이어:')).length;
-    const eventPays = data.xpGain === 'event' && !event && !data.moveToPinId && !message.startsWith('시스템이 이동을 확정') && acts - (current.lastEventXp ?? -EVENT_XP_GAP) >= EVENT_XP_GAP;
-    // The writer's [성장] pays as written (2026-12-01): the game no longer weighs whether the turn achieved anything.
+    // The writer's [성장] pays as written (G26, 2026-12-01): the game no longer lowers 사건 해결 by how long since the last one
+    // or because the turn was a move. A map event's turn pays by its own rule.
+    const eventPays = data.xpGain === 'event' && !event;
     const deed = data.xpGain === 'event' && !eventPays ? 'deed' : data.xpGain;
     // A finished goal brings the hero at least to the level the story's new progress calls for (storyLevel).
     const story = questLog.done.length ? storyProgress(game, { ...current, storyPoints: (current.storyPoints || 0) + storyPointsOf(game, questLog.done) }) : undefined;
     const catchUp = story ? xpToReach(lv, current.xp || 0, storyLevelAt(story.done / story.total)) : 0;
     const earned = deedXp(deed, lv) + Math.max(questSum('xp'), catchUp);
-    const grown = withXp(game, { ...result, npcPower: { ...(result.npcPower || {}), ...(data.npcPowers && typeof data.npcPowers === 'object' ? data.npcPowers : {}) } }, earned, questLog.done.length ? '퀘스트 완료' : '성장');
+    // Who comes along is the writer's [함께] (G10): for the job followed now, or for good with "| 계속". Only the party's size is the game's.
+    const comers = (Array.isArray(data.comesAlong) ? data.comesAlong : []).filter((c: { name?: unknown }) => typeof c?.name === 'string' && knownNpcs.includes(c.name)) as { name: string; stays: boolean }[];
+    const joined = comers.reduce((s: Session, c) => (s.party || []).includes(c.name) || (s.party || []).length >= PARTY_LIMIT ? s : c.stays
+      ? { ...s, party: [...(s.party || []), c.name], companions: s.companions?.[c.name] ? s.companions : { ...(s.companions || {}), [c.name]: { level: npcLevel(s, c.name) || 3, xp: 0 } }, log: [...s.log, `시스템: ${c.name}${josa(c.name, '이')} 동료가 되었습니다.`] }
+      : joinTemp(s, c.name, currentGoalOf(s) || s.task?.text || ''), result);
+    const full = comers.filter(c => !(joined.party || []).includes(c.name)).map(c => c.name);
+    if (full.length) fx.notice = [fx.notice, `파티가 가득 차 ${full.join(', ')}${josa(full.at(-1)!, '은')} 함께 가지 못합니다.`].filter(Boolean).join(' · ');
+    // Roll outcomes the writer brought back ([돌아옴], G13) leave the list; the rest wait for it.
+    const echoed = Array.isArray(data.echoed) ? data.echoed.map((x: unknown) => String(x)) : [];
+    if (echoed.length && joined.echoes?.length) joined.echoes = joined.echoes.filter(x => !echoed.some((e: string) => sameQuest(e, x.text) || e.includes(x.text)));
+    const grown = withXp(game, { ...joined, npcPower: { ...(result.npcPower || {}), ...(data.npcPowers && typeof data.npcPowers === 'object' ? data.npcPowers : {}) } }, earned, questLog.done.length ? '퀘스트 완료' : '성장');
     const source = eventPays ? 'event' : questLog.done.length ? 'side' : 'other';
     const itemInfo = { ...(grown.session.itemInfo || {}) };
     gotItems.forEach((v: { name: string; kind?: unknown; desc?: unknown; skill?: unknown }, i: number) => {
@@ -252,7 +266,6 @@ export function applyReply(game: Game, current: Session, data: any, message: str
     const gearDue = questLog.done.map((q, i) => ({ src: questPays[i].gear, why: `「${q}」의 보수.` })).filter((x, i) => x.src && storyEnds(game, questLog.done[i]));
     for (let k = gmGear; k < Math.min(2, gearDue.length); k++) grant(rollGrade(gearDue[k].src!, rewardBase(lv)), gearDue[k].why);
     if (extra.length) grown.session = { ...grown.session, inventory: [...(grown.session.inventory || []), ...extra], log: [...grown.session.log, `시스템: 획득 — ${extra.map(n => `[${GRADE_LABELS[itemInfo[n].grade]}] ${n}`).join(', ')}`] };
-    if (eventPays && deed === 'event') grown.session = { ...grown.session, lastEventXp: acts };
     grown.session = withStory(game, grown.session, questLog.done);
     grown.session = { ...grown.session, itemInfo, equipped:Object.fromEntries(Object.entries(grown.session.equipped || {}).filter(([, n]) => n && (grown.session.inventory || []).includes(n))) };
     grown.session = wearNew(game, grown.session, (grown.session.inventory || []).filter((n, i, all) => all.slice(0, i + 1).filter(x => x === n).length > (current.inventory || []).filter(x => x === n).length));
@@ -277,15 +290,11 @@ export function applyReply(game: Game, current: Session, data: any, message: str
     // (a log had wolves right after goblins, a skeleton right after a spider, a thug right after a talk).
     // Turns that can change what comes next are read by the director at once: the player did something no choice offered,
     // a roll decided something, a goal moved, or someone's attitude crossed into another tier. Fights below count too.
-    const met = grown.session.ambushNext;
-    if (met) grown.session = { ...grown.session, ambushNext: undefined };
     const offPlan = !current.mode && current.typed === true;
     const tierMoved = relationships.some(p => { const b = (current.relationships || []).find(r => r.id === p.id); return !!b && attitudeTier(b.affection).label !== attitudeTier(p.affection).label; });
     const settled = grown.session, major = data.majorScene === true || offPlan || !!diceResult || tierMoved || deserters.length > 0 || questLog.done.length + questLog.failed.length + questLog.added.length > 0;
     if (!grown.session.mode && !grown.session.goalCompleted) {
-      // A foe met on the move blocks the way only after the arrival scene is read (user: no fight straight off the map).
-      // The final boss is the story's fight at 100% (storyFight): it comes out when the scene AI has it attack; it falling ends the game.
-      if (met) return { ...fx, settled, major: true, session: { ...grown.session, threat: met, log: [...grown.session.log, `시스템: 습격! ${met.npc}${josa(met.npc, '이')} 앞을 막아섭니다.`] } };
+      // The final boss is the story's fight at 100% (storyFights): it comes out when the scene AI has it attack; it falling ends the game.
       const genre = defaultMapGenre(game);
       // A monster the GM set on the player, or an NPC who hates the player, means a fight with no talking first.
       // The scene AI's fight is the game's fight, opened as written (user 2026-11-30): the game used to drop or swap it (right
@@ -293,6 +302,9 @@ export function applyReply(game: Game, current: Session, data: any, message: str
       // no fight and no choices. Which foes it may bring is what it is given (writerFoes).
       const askedFoe = typeof data.ambush === 'string' && data.ambush ? findFoe(genre, data.ambush) : undefined;
       const ambush = askedFoe || (debug ? debugFoe(game, current, message) : undefined);
+      // A person of this world the writer has attack (checks.ts lets only known names through) is the same threat, as a person.
+      const person = !ambush && typeof data.ambush === 'string' && data.ambush && knownNpcs.includes(data.ambush) && !(grown.session.party || []).includes(data.ambush) ? data.ambush : '';
+      if (person) return { ...fx, settled, major: true, session: { ...grown.session, threat: { npc: person, monster: false, told: true }, log: [...grown.session.log, `시스템: 습격! ${person}${josa(person, '이')} 덤벼듭니다.`] } };
       if (ambush) return { ...fx, settled, major: true, session: { ...grown.session, threat: { npc: ambush.name, monster: true, level: foeLevel(game, grown.session, ambush), ...(ambush.name === askedFoe?.name ? { told: true } : {}) }, log: [...grown.session.log, ambush.name === finalBoss(game) ? `시스템: 최종 보스 ${ambush.name}${josa(ambush.name, '이')} 모습을 드러냅니다!` : `시스템: 습격! ${ambush.name}${josa(ambush.name, '이')} 앞을 막아섭니다.`] } };
     }
   return { ...fx, session: grown.session, settled, major };
