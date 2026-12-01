@@ -220,13 +220,13 @@ function ItemCard({ name, session, on, onEquip, onUse, onDiscard, maxHp, onClose
 // The big cities' shop window: gear by kind with what it does to 전투력 against what is worn, the next grade locked
 // with its level, and potions. Prices and stock come from shop.ts.
 type ShopTab = 'all' | 'weapon' | 'armor' | 'accessory' | 'item';
-function ShopPanel({ game, session, city, onBuy, onClose }: { game: Game; session: Session; city: string; onBuy: (name: string, info: ItemInfo, price: number) => void; onClose: () => void }) {
+function ShopPanel({ game, session, city, onBuy, onSellJunk, onClose }: { game: Game; session: Session; city: string; onBuy: (name: string, info: ItemInfo, price: number) => void; onSellJunk: () => void; onClose: () => void }) {
   const [tab, setTab] = useState<ShopTab>('all');
   const [bought, setBought] = useState<{ name: string; key: number } | null>(null);
   const genre = defaultMapGenre(game), level = session.level || 1, gold = session.characterGold ?? startGold(game), inv = session.inventory || [];
   const stock = shopStock(genre, level, heroFits(game, session), n => inv.includes(n));
   const potion = POTIONS[genre] || POTIONS.fantasy, pPrice = potionPrice(level), pCount = inv.filter(n => n === potion.name).length;
-  const power = playerPower(game, session);
+  const power = playerPower(game, session), junk = junkOf(game, session);
   const gain = (name: string, info: ItemInfo) => playerPower(game, { ...session, inventory: [...inv, name], itemInfo: { ...(session.itemInfo || {}), [name]: info }, equipped: { ...(session.equipped || {}), [info.kind]: name } }) - power;
   const buy = (name: string, info: ItemInfo, price: number) => { onBuy(name, info, price); const key = Date.now(); setBought({ name, key }); setTimeout(() => setBought(b => b?.key === key ? null : b), 1400); };
   const tabs: [ShopTab, string][] = [['all', '전체'], ['weapon', '무기'], ['armor', '방어구'], ['accessory', '장신구'], ['item', '소모품']];
@@ -240,6 +240,8 @@ function ShopPanel({ game, session, city, onBuy, onClose }: { game: Game; sessio
         <button type="button" className="shopClose" aria-label="상점 닫기" onClick={onClose}><X size={18}/></button>
       </header>
       <div className="shopTabs" role="tablist">{tabs.map(([k, label]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'active' : ''} onClick={() => setTab(k)}>{label}</button>)}</div>
+      {/* The bag's bulk sale, here too (user 2026-12-01). */}
+      {junk.length > 0 && <button type="button" className="btn sellJunk" onClick={onSellJunk}>안 쓰는 장비 {junk.length}개 팔기 · +{junk.reduce((t, n) => t + sellPrice(infoOf(n, session.itemInfo)), 0)}골드</button>}
       <div className="shopGrid">
         {(tab === 'all' || tab === 'item') && <div className="shopCard grade0 shopPotion">
           <div className="shopCardTop"><span className="shopBadge">소모품</span>{pCount > 0 && <span className="shopOwned">보유 {pCount}</span>}</div>
@@ -2208,7 +2210,7 @@ export default function Home() {
     </>}
     </div>
   </section>
-  {shopOpen && shopCity && !locked && <ShopPanel game={game} session={session} city={shopCity} onBuy={buyItem} onClose={() => setShopOpen(false)}/>}
+  {shopOpen && shopCity && !locked && <ShopPanel game={game} session={session} city={shopCity} onBuy={buyItem} onSellJunk={sellAllJunk} onClose={() => setShopOpen(false)}/>}
   {session.mode === 'combat' && session.combat?.result && <div className={`battleResultBackdrop battleResultLate`} role="dialog" aria-modal="true" aria-labelledby="battle-result-title"><div className={`battleResultModal ${session.combat.result}`}>
     <span className="battleResultIcon"><Swords size={28}/></span>
     <h2 id="battle-result-title">{session.combat.result === 'win' ? '승리!' : '패배'}</h2>

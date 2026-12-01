@@ -566,8 +566,9 @@ type Stake = { xp: number; gold: number; rep: number; gear: 'main' | 'event' | '
 // Share of max HP a failed roll costs (small is never rolled now; kept for old saves' pending checks).
 const CHECK_HURT: Record<Weight, number> = { small: 0.05, normal: 0.1, big: 0.18, decisive: 0.28 };
 const QUEST_STAKES: Record<Weight, Stake> = {
-  small: { xp: 0.2, gold: 5, rep: 20, gear: null, hurt: 0 }, normal: { xp: 0.5, gold: 15, rep: 80, gear: 'side', hurt: 0 },
-  big: { xp: 0.8, gold: 25, rep: 150, gear: 'side', hurt: 0 }, decisive: { xp: 1.2, gold: 50, rep: 300, gear: 'main', hurt: 0 },
+  // Reputation doubled (user 2026-12-01): at 150 a main step, 유명인 and the 2,500 companions (에드리아) came only at the story's end.
+  small: { xp: 0.2, gold: 5, rep: 40, gear: null, hurt: 0 }, normal: { xp: 0.5, gold: 15, rep: 160, gear: 'side', hurt: 0 },
+  big: { xp: 0.8, gold: 25, rep: 300, gear: 'side', hurt: 0 }, decisive: { xp: 1.2, gold: 50, rep: 600, gear: 'main', hurt: 0 },
 };
 const payOf = (s: Stake, level: number, maxHp: number) => ({ xp: Math.round(xpToNext(Math.max(1, level)) * s.xp * earlyBoost(level)), gold: s.gold * (Math.max(1, level) + 1), rep: s.rep, gear: s.gear, hurt: Math.round(maxHp * s.hurt) });
 export const questStakes = (w: Weight, level: number) => payOf(QUEST_STAKES[w], level, 0);
@@ -909,7 +910,9 @@ export const npcTaste = (g: Game, name: string) => { const h = hashText(`${g.id}
 // Each person's own bar for joining (user 2026-12-01: NPC 성향과 능력치에 맞게): written in their sheet from their personality and
 // power (npc-sheets joins); someone without a sheet gets one from their fixed taste. Shown to the player and the writer, who decides.
 const SHEET_JOINS: Record<string, { joins?: { affection: number; reputation: number } }> = FANTASY_SHEETS;
-export const joinNeed = (g: Game, name: string) => { const own = defaultMapGenre(g) === 'fantasy' ? SHEET_JOINS[name.trim()]?.joins : undefined; if (own) return own; const t = npcTaste(g, name), w = (t.affectionWeight - 0.4) / 0.4; return { affection: Math.round((10 + 50 * w) * t.pickiness / 5) * 5, reputation: Math.round((200 + 2500 * (1 - w)) * t.pickiness / 100) * 100 }; };
+// Join reputation halved (user 2026-12-01, with quest reputation doubled): 에드리아 needed 2,500, the story's end.
+export const joinNeed = (g: Game, name: string) => { const n = joinNeedFull(g, name); return { ...n, reputation: Math.round(n.reputation / 200) * 100 }; };
+const joinNeedFull = (g: Game, name: string) => { const own = defaultMapGenre(g) === 'fantasy' ? SHEET_JOINS[name.trim()]?.joins : undefined; if (own) return own; const t = npcTaste(g, name), w = (t.affectionWeight - 0.4) / 0.4; return { affection: Math.round((10 + 50 * w) * t.pickiness / 5) * 5, reputation: Math.round((200 + 2500 * (1 - w)) * t.pickiness / 100) * 100 }; };
 export const joinNeedText = (g: Game, name: string) => { const n = joinNeed(g, name); return `호감도 ${n.affection} 이상 · 명성 ${n.reputation.toLocaleString('ko-KR')} 이상`; };
 // Each NPC's setting line travels next to the scene so the GM keeps gender, age and personality in the voice; a speech style, once fixed, sticks for the whole playthrough.
 export const NPC_PROFILE_LIMIT = 24;
