@@ -44,8 +44,9 @@ const readTags = (tail: string, data: any, seen: string[]) => {
   data.leaves = tagsOf(tail, '떠남').map(t => t[0]).filter(Boolean);
   // A roll's outcome the writer brought back this scene ([돌아옴: 그 일], G13): it no longer waits in comingBack.
   data.echoed = tagsOf(tail, '돌아옴').map(t => t[0]).filter(Boolean);
-  // Someone coming along with the hero is the writer's call too ([함께: 이름], "| 계속" for good), in a scene or mid-talk (G10).
-  data.comesAlong = tagsOf(tail, '함께').map(([name = '', how = '']) => ({ name, stays: how.startsWith('계속') })).filter(x => x.name);
+  // Someone coming along with the hero is the writer's call too ([함께: 이름]), in a scene or mid-talk (G10). Joining is joining
+  // (user 2026-12-01: 핍 invited to the party came as a temporary companion); "| 이번 일" is someone along for one job only.
+  data.comesAlong = tagsOf(tail, '함께').map(([name = '', how = '']) => ({ name, stays: !how.trim().startsWith('이번') })).filter(x => x.name);
   data.failedQuests = tagsOf(tail, '실패').map(t => t[0]).filter(Boolean);
   // Every open goal's state after this scene, the writer's call (G46): 끝남 and 실패 run as [끝남] and [실패] do.
   for (const [goal = '', state = ''] of tagsOf(tail, '목표\\s*상태')) {
@@ -126,7 +127,7 @@ export function readWritten(c: Ctx) {
     readTags(tail, data, [partner]);
     // [대화 끝 | 함께] with no way on is the partner coming along now (권민재 2026-12-01: 핍 agreed twice and never joined); with a
     // way on, the page joins them for the job that talk settled (talkJoin).
-    if (data.joins && !data.nextAction && !data.comesAlong.some((c: { name: string }) => c.name === partner)) data.comesAlong.push({ name: partner, stays: false });
+    if (data.joins && !data.nextAction && !data.comesAlong.some((c: { name: string }) => c.name === partner)) data.comesAlong.push({ name: partner, stays: true });
     const register = ownTag(tail, '말투')[0]?.replace(/\s/g, '');
     data.heroRegister = ['하십시오체', '해요체', '반말'].find(r => register === r || (r === '반말' && register === '해체')) || '';
     if (!lines.length) answeredByTag(tail, data);

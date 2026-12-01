@@ -1501,7 +1501,7 @@ export default function Home() {
     if (blocked) { setNotice(blocked); return; }
     // Whether they come along is theirs to say in a talk (user 2026-12-01): the writer answers with [대화 끝: … | 함께]. A dice
     // roll on goodwill and fame used to decide it (넬 13%, 바레나 31% at '호의', 6th playtest).
-    void openTalk(npc, `${npc}에게 함께 가자고 권한다.`, latestSession.current);
+    void openTalk(npc, `${npc}에게 파티에 들어와 동료로 함께 다니자고 권한다.`, latestSession.current);
   }
   // The player picks which open goal to go after now (user 2026-11-23).
   function focusQuest(quest: string) {

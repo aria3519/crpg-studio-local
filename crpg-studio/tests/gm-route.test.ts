@@ -92,3 +92,12 @@ test('GM route carries [함께] and [돌아옴] to the game', async () => {
   const ended = await run({ ...talk, closeTalk: true, talkTurns: 3, sceneText: '넬: "같이 갈게요."\n---\n[대화 끝: | 함께]' });
   assert.deepEqual((ended.answer as { comesAlong?: { name: string }[] }).comesAlong?.map(c => c.name), ['넬']);
 });
+
+// Joining is joining (user 2026-12-01); "| 이번 일" is along for one job.
+test('[함께] is a companion for good unless the writer says one job', async () => {
+  const talk = { ...CASES['talk fill'] as Record<string, unknown> };
+  const good = (await run({ ...talk, sceneText: '넬: "같이 가요."\n---\n[함께: 넬]' })).answer as { comesAlong?: { stays: boolean }[] };
+  const once = (await run({ ...talk, sceneText: '넬: "이번 일만요."\n---\n[함께: 넬 | 이번 일]' })).answer as { comesAlong?: { stays: boolean }[] };
+  assert.equal(good.comesAlong?.[0]?.stays, true);
+  assert.equal(once.comesAlong?.[0]?.stays, false);
+});
