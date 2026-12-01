@@ -1,15 +1,13 @@
 // Replays every recorded play turn (.next/turn-records.jsonl, written while playing in dev) through the current turn logic
 // and checks the goal rules. No AI calls. Skipped when there are no records.
-// Rules (2026-11-17 playtests): a goal closes on the turn that finishes it; the GM
-// always gets the current goal with steps left; one main step is always open; a main step
-// just added is the current goal; a main-story person never hands out their own story while a main step is open.
+// Rule: the GM always gets the current goal. Since 2026-12-01 the writer closes goals ([끝남]) and hands out the next step
+// ([맡음]); the game no longer does either, so those rules are the writer's, not checked here.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { applyReply } from '../app/_lib/game/turn';
-import { alikeQuest, currentGoalOf, gmGoal, goalPeople, goalPath, goalsFinished, questsOf, regionQuestsOf, type Game, type Session } from '../app/_lib/game/core';
-import { mainChain } from '../app/_lib/prologues';
+import { gmGoal, questsOf, type Game, type Session } from '../app/_lib/game/core';
 
 const root = path.resolve(__dirname, '..', '..');
 const file = path.join(root, '.next', 'turn-records.jsonl');
@@ -21,28 +19,13 @@ test('recorded turns keep the goal rules under the current code', { skip: !exist
   const recs: Rec[] = readFileSync(file, 'utf8').trim().split('\n').map(l => JSON.parse(l));
   const broken: string[] = [];
   for (const r of recs) {
-    const g = games.find(x => x.id === r.gameId) || games[0], chain = (mainChain(g.wizardMain) || []).map(s => s.q);
-    const isMain = (q: string) => chain.some(m => alikeQuest(m, q));
-    const talkers = new Set((mainChain(g.wizardMain) || []).flatMap(st => st.beats.flatMap(b => b.do === 'talk' ? [b.npc] : [])));
+    const g = games.find(x => x.id === r.gameId) || games[0];
     const real = Math.random; Math.random = () => 0.5;
     let res: Session;
     try { res = applyReply(g, structuredClone(r.session), structuredClone(r.data), r.message, (r.ctx || {}) as never).session; } catch { continue; } finally { Math.random = real; }
-    const at = `${r.session.runId}@${r.session.log.length}`, before = questsOf(r.session), after = questsOf(res);
-    // Closed on the turn that finished it, not one turn later (the report to 에드리아 closed only after leaving for the next place).
-    // A talk this turn ended counts as ended (its end line comes when the player closes the window).
-    const ended = res.talkEnded && res.talkNpc ? { ...res, log: [...res.log, `시스템: ${res.talkNpc}와의 대화가 끝났습니다.`] } : res;
-    const late = goalsFinished(g, ended); if (late.length) broken.push(`${at} finished but left open: ${late.join(' / ')}`);
-    // The GM always gets a goal to steer by in a scene (blanked at 회색 탑 for 13 turns); a talk with someone outside the goal's
-    // story and a goal waiting behind where people live (2026-11-23) are the only times it gets none.
-    const sent = gmGoal(g, res);
-    const outside = res.mode === 'talk' && !!res.talkNpc && !goalPeople(g, currentGoalOf(res)).includes(res.talkNpc);
-    if (after.length && !sent.currentGoal && !outside && res.away?.goal !== currentGoalOf(res)) broken.push(`${at} no goal sent`);
-    if (sent.goalPath.length && sent.goalPath.every(x => x.startsWith('이미'))) broken.push(`${at} goal sent with nothing left: ${sent.currentGoal}`);
-    const added = after.filter(q => !before.includes(q));
-    if (added.some(isMain) && !isMain(currentGoalOf(res))) broken.push(`${at} new main step not the current goal: ${currentGoalOf(res)}`);
-    for (const q of added) { const rq = regionQuestsOf(g).find(x => x.steps.some(st => alikeQuest(st.q, q))); if (rq && talkers.has(rq.giver) && before.some(isMain)) broken.push(`${at} main person's own story added: ${q}`); }
-    const finished = chain.every(m => res.log.some(l => l.includes('목표 완료 — ' + m)));
-    if (chain.length && after.length && !finished && !after.some(isMain)) broken.push(`${at} no main step open: ${after.join(' / ')}`);
+    const at = `${r.session.runId}@${r.session.log.length}`, after = questsOf(res);
+    // The GM always gets the goal to steer by (blanked at 회색 탑 for 13 turns); since 2026-12-01 it is never hidden.
+    if (after.length && !gmGoal(g, res).currentGoal) broken.push(`${at} no goal sent`);
   }
   assert.deepEqual(broken, []);
 });

@@ -83,7 +83,7 @@ export default function Admin() {
         <tbody>{data.players.map(p => <tr key={p.pid} className="adminRow" onClick={() => setPid(p.pid)}>
           <td>{who(p.pid)}</td><td>{p.country || '-'} · {device(p.ua)}</td><td>{members.get(p.pid) ? time(members.get(p.pid)!.created) : '-'}</td><td>{time(p.first)}</td><td>{time(p.last)}</td><td>{p.visits}</td><td>{members.get(p.pid) ? `${Math.max(0, members.get(p.pid)!.limit - members.get(p.pid)!.used)} / ${members.get(p.pid)!.limit}` : '-'}</td><td>{p.turns ? `${p.turns}턴 · ${span(p.playMinutes)}${p.days > 1 ? ` · ${p.days}일` : ''}` : '-'}</td>
           <td>{p.saves.map(v => `${v.game} Lv.${v.level}`).join(', ') || '-'}</td>
-          <td>{[p.stuck && '⛔', p.dropped && '🚪', p.limited && '한도', p.saves.some(v => v.dead) && '사망'].filter(Boolean).join(' ') || '진행 중'}</td>
+          <td>{[p.stuck && '⛔', p.dropped && '🚪', p.limited && '한도', p.saves.some(v => v.dead) && '사망', p.saves.some(v => v.done) && '🏆 완료'].filter(Boolean).join(' ') || '진행 중'}</td>
         </tr>)}</tbody>
       </table>
       {!data.players.length && <p className="adminEmpty">아직 공개 주소로 들어온 이용자가 없습니다.</p>}
@@ -109,7 +109,7 @@ function PlayerPanel({ player: p, who, member: m, onChanged, onClose }: { player
     {p.dropped && <p className="adminFlag">🚪 이탈: {p.dropped.goal} · {p.dropped.bucket}{p.dropped.dead && ' · 사망'}</p>}
     <h3>세이브</h3>
     {p.saves.map(v => <div className="adminSave" key={v.key}>
-      <p><b>{v.game}</b> Lv.{v.level} · HP {v.hp} · 골드 {v.gold ?? '-'} · 진행도 {v.progress} · 행동 {v.acts}턴 · 기록 {v.logLength}줄{v.dead && ' · 사망'}<br />목표: {v.goal || '-'}</p>
+      <p><b>{v.game}</b> Lv.{v.level} · HP {v.hp} · 골드 {v.gold ?? '-'} · 진행도 {v.progress} · 행동 {v.acts}턴 · 기록 {v.logLength}줄{v.dead && ' · 사망'}{v.done && ' · 🏆 게임 완료'}<br />목표: {v.goal || '-'}</p>
       <button className="btn" onClick={() => openSave(v.key)}>전체 기록 보기</button> <a className="btn" href={`/api/beta/admin?save=${v.key}`} download={`session-${v.key}.json`}>세이브 JSON 받기</a>
     </div>)}
     {!p.saves.length && <p className="adminEmpty">세이브가 없습니다 (플레이 전).</p>}

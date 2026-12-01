@@ -3,7 +3,7 @@
 // the game can't honor are dropped. route.ts sends what comes back to the play screen.
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import type { GmBody, GmState } from '../../../_lib/game/gm-contract';
-import { FOREIGN_SCRIPT, knownName, dropRepeatedQuotes, VOICE_LENGTH, sentences, repeats, addressesIn, type NpcSheet, type Profile } from './speech';
+import { FOREIGN_SCRIPT, knownName, VOICE_LENGTH, sentences, repeats, addressesIn, type NpcSheet, type Profile } from './speech';
 import { namesFoe } from '../../../_lib/monsters';
 import { POWER_TIERS, MAX_POWER } from '../../../_lib/progression';
 import { appendFileSync } from 'fs';
@@ -11,7 +11,7 @@ import path from 'path';
 
 type Ctx = {
   body: GmBody; state: GmState; data: any; history: string[]; mode: string; partner: string; profiles: Profile[]; sheets: Record<string, NpcSheet>;
-  fixedVoices: { name: string; style: string }[]; itemUse: string; talkWritten: boolean; holdTalk: boolean; lastReply: boolean; playerLeaves: boolean; talkTurns: number;
+  fixedVoices: { name: string; style: string }[]; itemUse: string; talkWritten: boolean; lastReply: boolean; talkTurns: number;
 };
 // The bookkeeper's money moves, added up as the hero's gain or loss (from/to "주인공"). A move with no words from the scene is not
 // one it read there, and the words must be this turn's (said: the action and the scene above "---"), not an earlier line's money
@@ -25,7 +25,7 @@ export const goldOf = (data: Record<string, unknown>, said: string) => {
   return Number.isFinite(moved) ? Math.max(-1000, Math.min(500, Math.round(moved))) : 0;
 };
 export function checkReply(c: Ctx) {
-  const { state, data, body, mode, fixedVoices, sheets, partner, profiles, itemUse, talkWritten, holdTalk, lastReply, playerLeaves, talkTurns, history } = c;
+  const { state, data, body, mode, fixedVoices, sheets, partner, profiles, itemUse, talkWritten, lastReply, talkTurns, history } = c;
   const availableImages = Array.isArray(state.availableImages) ? state.availableImages.filter((v: unknown): v is string => typeof v === 'string').slice(0, 150) : [];
   const imageKey = typeof data.imageKey === 'string' && availableImages.includes(data.imageKey) ? data.imageKey : '';
   const locations = Array.isArray(state.locations) ? state.locations : [];
@@ -33,7 +33,6 @@ export function checkReply(c: Ctx) {
   const allowed = Array.isArray(state.adjacentLocationIds) ? state.adjacentLocationIds : [];
   const moveToPinId = body.movementAllowed !== false && allowed.includes(candidate) && locations.some((p: { id?: string; mapId?: string }) => p.id === candidate && p.mapId === state.currentMapId) ? candidate : '';
   if (typeof data.text === 'string') data.text = data.text.split(/(\s+)/).filter((w: string) => !FOREIGN_SCRIPT.test(w)).join('').replace(/ {2,}/g, ' ');
-  if (!mode && typeof data.text === 'string') data.text = dropRepeatedQuotes(data.text, history);
   // Choices may come as {text, target}; the text is what the player sees, the target is only used to catch repeats.
   if (Array.isArray(data.choices)) data.choices = data.choices.map((v: unknown) => { if (v && typeof v === 'object') { return String((v as { text?: unknown }).text || ''); } return v; });
   const choices = Array.isArray(data.choices) ? [...new Set(data.choices.filter((v: unknown): v is string => typeof v === 'string' && !FOREIGN_SCRIPT.test(v)).map((v: string) => v.trim().replace(/^[(\[]?\s*특이한\s*행동\s*\d?\s*[)\]]?\s*[:：\-—]?\s*/, '')).filter((v: string) => v.length >= 2 && v.length <= 140))].slice(0, 3) : [];
@@ -71,12 +70,8 @@ export function checkReply(c: Ctx) {
     ...(typeof data.checkPerson === 'string' ? { person: data.checkPerson.trim().slice(0, 30) } : {}),
   } : null;
   const relationshipUpdates0 = Array.isArray(data.relationshipUpdates) ? data.relationshipUpdates.slice(0, 12).filter((item: unknown) => !!item && typeof item === 'object' && typeof (item as {name?:unknown}).name === 'string' && isReal((item as {name:string}).name.trim())).map((item: {name:string;met?:boolean;relation?:string;affection?:number;affectionChange?:number}) => ({because:String((item as {because?:unknown}).because??'').trim().slice(0,80),name:item.name.trim().slice(0,50),met:item.met===true,relation:typeof item.relation==='string'?item.relation.slice(0,30):'',affection:typeof item.affection==='number'&&Number.isFinite(item.affection)?Math.max(-100,Math.min(100,Math.round(item.affection))):undefined,affectionChange:typeof item.affectionChange==='number'&&Number.isFinite(item.affectionChange)?Math.max(-25,Math.min(25,Math.round(item.affectionChange))):undefined})) : [];
-  // Goodwill grows only on what this person likes (a sheet like, named in `because`): being around them or talking earns
-  // none (user, 2026-11-17). No sheet, no likes, no rise. Falls are the GM's call as before.
-  const relationshipUpdates = relationshipUpdates0.map((u: { name: string; because: string; affectionChange?: number }) => {
-    if (!(Number(u.affectionChange) > 0)) return u;
-    return { ...u, affectionChange: Math.min(10, Number(u.affectionChange)) };
-  });
+  // How much goodwill moves is the writer's [호감] amount (the game caps it per scene, turn.ts).
+  const relationshipUpdates = relationshipUpdates0;
   const questStrings = (v: unknown) => Array.isArray(v) ? v.filter((x: unknown): x is string => typeof x === 'string' && !!x.trim() && !FOREIGN_SCRIPT.test(x)).map((x: string) => x.trim().slice(0, 80)).slice(0, 3) : [];
   const completedQuests = questStrings(data.completedQuests), failedQuests = questStrings(data.failedQuests);
   // A giver outside the known cast (an unnamed extra) is dropped, like any other invented person.
@@ -133,15 +128,9 @@ export function checkReply(c: Ctx) {
     const lineParts = /[“"「『]/.test(rawLine) ? toParts(rawLine) : rawLine ? [{ type: 'speech' as const, text: strip(rawLine) }] : [];
     // Story narration sent as the partner's words ("핍이 당신에게 귀띔한 대로 … 생각이 스친다"): not speech, so it is dropped and the words asked for below.
     const narrated = (t: string) => t.includes(`${partner}이 `) || t.includes(`${partner}가 `) || t.includes(`${partner}은 `) || t.includes(`${partner}는 `) || (t.includes('당신') && /(는다|한다|간다|돈다|친다|있다|없다|였다|았다|었다).?$/.test(t.trim()));
-    if (holdTalk) data.endTalk = false;
     // Headings are scene formatting; in a talk they are dropped from the narration. Only the player leaving (a walk-off
     // action) takes the reply out of the talk.
     parts = parts.map(p => ({ ...p, text: p.text.replace(/【[^】]+】/g, '').trim() })).filter(p => p.text);
-    if (playerLeaves) {
-      talkLeft = true;
-      lineParts.splice(0);
-      parts = [{ type: 'scene', text: [String(data.text || ''), rawLine].join(' ').replace(/【[^】]+】/g, '').replace(/["“”「」『』]/g, '').replace(/\s+/g, ' ').trim() }];
-    }
     if (!talkLeft && !parts.some(p => p.type === 'speech')) {
       // No speech inside the narration: a lone line with no quotes is the NPC talking without quote marks.
       parts = lineParts.length ? [...parts, ...lineParts] : parts.length === 1 && !narrated(parts[0].text) ? [{ type: 'speech', text: strip(parts[0].text) }] : parts;
@@ -181,7 +170,7 @@ export function checkReply(c: Ctx) {
     if (lastReply) data.endTalk = true;
     // The player's line settled what they do next (the GM's call): the partner's one answer closes the talk and the game plays the
     // action as a scene. Before, the talk ran on and the partner narrated the next scene (에드리아 describing tracks at the farm).
-    nextAction = !holdTalk && !talkLeft && typeof data.nextAction === 'string' && !FOREIGN_SCRIPT.test(data.nextAction) ? data.nextAction.trim().replace(/^나는\s+/, '').slice(0, 140) : '';
+    nextAction = !talkLeft && typeof data.nextAction === 'string' && !FOREIGN_SCRIPT.test(data.nextAction) ? data.nextAction.trim().replace(/^나는\s+/, '').slice(0, 140) : '';
     if (nextAction) { const first = parts.find(p => p.type === 'speech'); if (first) { parts = [first]; line = first.text; } data.endTalk = true; }
     data.text = talkLeft ? leftText : parts.filter(p => p.type === 'scene').map(p => p.text).join(' ');
   }

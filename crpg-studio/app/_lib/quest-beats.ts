@@ -10,6 +10,8 @@
 //   search  the player does something at the place (an action, not just arriving). then: what turns up.
 //   choose  the player picks one of options (shown as the choices). then: what follows, whichever was picked.
 // at lists words of the place (a map pin like 그림우드, or a place in a city like 북문 초소); any one matching counts.
+// 와/과 by the name's last syllable (core's josa would import core here, which imports this file).
+const withJosa = (w: string) => { const c = w.trim().charCodeAt(w.trim().length - 1); return c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 ? '과' : '와'; };
 export type Beat =
   | { do: 'talk'; npc: string; at?: string[]; accept?: string; pay?: number; then: string }
   // lose: a duel with a person the hero may lose (a bout, HP 1): what follows then, from who they are. Either outcome moves the story.
@@ -23,7 +25,7 @@ export type Beat =
 export const beatGoal = (b: Beat): string => {
   const where = 'at' in b && b.at?.length ? b.at[0] : '';
   switch (b.do) {
-    case 'talk': return `${where ? `${where}에서 ` : ''}${b.npc}와(과) 이야기하기`;
+    case 'talk': return `${where ? `${where}에서 ` : ''}${b.npc}${withJosa(b.npc)} 이야기하기`;
     case 'defeat': return `${where ? `${where}에서 ` : ''}${b.foe} 쓰러뜨리기`;
     case 'reach': return `${where}(으)로 가기`;
     case 'search': return `${where}에서 살펴보기`;

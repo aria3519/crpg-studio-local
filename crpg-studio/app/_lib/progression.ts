@@ -4,6 +4,7 @@
 // (mirror of autoBattleStep): a player wins about 85% against an ordinary foe of their own level, ~45% at 5 levels
 // above, ~98% at 5 below; a boss of their level is a coin flip, and the demon king at Lv.100 likewise.
 import { BONUS, gradeForTier } from './items';
+import { BUILD_SHAPE, type FoeBuild } from './foe-traits';
 
 export type PowerTier = { hp: number; dc: number; atk: number; damage: number; label: string };
 export const MAX_POWER = 10;
@@ -36,7 +37,7 @@ export const expectedMods = (level: number) => ({ attack: statMod(13 + Math.roun
 // Rounds an even fight takes: the player needs ENEMY_ROUNDS to fell an ordinary foe (a little more at high level),
 // the foe PLAYER_ROUNDS to fell the player. Bosses carry more health and hit harder.
 const ENEMY_ROUNDS = 6, PLAYER_ROUNDS = 11, BOSS_HP = 1.5, BOSS_DAMAGE = 1.2;
-export const enemyStats = (level: number, boss = false): Omit<PowerTier, 'label'> => {
+export const enemyStats = (level: number, boss = false, build?: FoeBuild): Omit<PowerTier, 'label'> => {
   const l = Math.max(1, Math.min(MAX_LEVEL, Math.round(level)));
   const g = gradeForTier(tierOfLevel(l)), m = expectedMods(l), bonus = levelBonus(l);
   const playerHp = 100 + bonus.hp + BONUS.armor.hp[g], playerHit = 4.5 + m.attack + bonus.damage + BONUS.weapon.damage[g];
@@ -48,7 +49,8 @@ export const enemyStats = (level: number, boss = false): Omit<PowerTier, 'label'
   // full to 40) while dying in two blows itself. Now ×0.25 at Lv.1 rising to full by Lv.13 (~12 a bite at Lv.1, ~23 at Lv.5).
   const hitSoft = Math.min(1, 0.25 + 0.0625 * (l - 1));
   const damage = Math.max(2, Math.round((4 * playerHp / PLAYER_ROUNDS - 1) * hitSoft * (boss ? BOSS_DAMAGE : 1)) - BONUS.weapon.damage[g]);
-  return { hp, dc: 9 + m.attack, atk: 2 + m.agility, damage };
+  const [hpK, dmgK, dcK, atkK] = build ? BUILD_SHAPE[build] : [1, 1, 0, 0];
+  return { hp: Math.max(10, Math.round(hp * hpK)), dc: 9 + m.attack + dcK, atk: 2 + m.agility + atkK, damage: Math.max(2, Math.round(damage * dmgK)) };
 };
 
 const TIER_LABELS = ['', '민간인·비전투원', '싸움을 조금 하는 일반인·하급 불량배', '훈련받은 병사·견습 무인·하급 마물', '숙련된 전투원·정식 기사·중견 헌터', '정예·실력 있는 마법사·이름난 무인', '지휘관급 고수·전직 최상위 모험가·대형 마물', '영웅급·한 시대를 풍미한 강자', '전설적 강자·고룡', '재앙급·마왕군 대장군·천재지변 같은 존재', '마왕·신에 가까운 최종 존재'];

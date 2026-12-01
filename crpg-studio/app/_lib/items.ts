@@ -1,6 +1,7 @@
 // Item grades, equipment bonuses and unique skills, shared by every genre.
 // The GM only names and describes items; the grade, kind and skill numbers are decided here.
 import { GEAR_TABLE, type GearRow } from './gear-table';
+import { foeTraits } from './foe-traits';
 
 export type Grade = 0 | 1 | 2 | 3 | 4 | 5;
 export const GRADE_LABELS = ['일반', '고급', '희귀', '영웅', '전설', '신화'] as const;
@@ -9,7 +10,7 @@ export const KIND_LABELS: Record<ItemKind, string> = { weapon: '무기', armor: 
 export type SkillId = 'lifesteal' | 'double' | 'keen' | 'thorns' | 'guard' | 'regen' | 'bleed' | 'poison' | 'stun' | 'parry';
 export type GearStats = { hit: number; damage: number; dodge: number; hp: number };
 // trophy: a part taken from a foe, kept to sell (the inventory clean-up sells it with unworn gear).
-export type ItemInfo = { grade: Grade; kind: ItemKind; desc?: string; skill?: { id: SkillId; name: string }; trophy?: boolean };
+export type ItemInfo = { grade: Grade; kind: ItemKind; desc?: string; skill?: { id: SkillId; name: string }; trophy?: boolean; value?: number };
 
 // What each equipped kind adds, by grade: the average piece of that grade (gear-table.ts spreads pieces around it).
 // Each grade is about 1.5× the one below, so better grades stand clearly apart.
@@ -25,10 +26,11 @@ export const SKILLS: Record<SkillId, { label: string; kinds: ItemKind[]; values:
   double: { label: '연타', kinds: ['weapon', 'accessory'], values: [0, 0, 0, 20, 30, 45], text: v => `${v}% 확률로 한 번 더 공격` },
   keen: { label: '예리', kinds: ['weapon', 'accessory'], values: [0, 0, 0, 19, 18, 16], text: v => `치명타 확률 ${(21 - v) * 5}%` },
   thorns: { label: '가시', kinds: ['armor', 'accessory'], values: [0, 0, 0, 20, 35, 50], text: v => `받은 피해의 ${v}%를 되돌려 줌` },
-  guard: { label: '수호', kinds: ['armor', 'accessory'], values: [0, 0, 0, 30, 60, 120], text: v => `전투 시작 시 보호막 ${v}` },
-  regen: { label: '재생', kinds: ['armor', 'accessory'], values: [0, 0, 0, 4, 8, 15], text: v => `매 라운드 HP ${v} 회복` },
-  bleed: { label: '출혈', kinds: ['weapon'], values: [0, 0, 0, 4, 7, 12], text: v => `명중하면 3라운드 동안 매 라운드 ${v} 출혈 피해` },
-  poison: { label: '독', kinds: ['weapon', 'accessory'], values: [0, 0, 0, 1, 2, 3], text: v => `명중할 때마다 독 1중첩(최대 5), 매 라운드 중첩당 ${v} 피해` },
+  // Shares, not fixed points (user 2026-12-01): a shield of 120 or 15 HP a round meant nothing at Lv.80 with 1,100 HP.
+  guard: { label: '수호', kinds: ['armor', 'accessory'], values: [0, 0, 0, 8, 12, 20], text: v => `전투 시작 시 최대 HP의 ${v}% 보호막` },
+  regen: { label: '재생', kinds: ['armor', 'accessory'], values: [0, 0, 0, 2, 3, 5], text: v => `매 라운드 최대 HP의 ${v}% 회복` },
+  bleed: { label: '출혈', kinds: ['weapon'], values: [0, 0, 0, 15, 25, 40], text: v => `명중하면 3라운드 동안 매 라운드 그 피해의 ${v}% 출혈 피해` },
+  poison: { label: '독', kinds: ['weapon', 'accessory'], values: [0, 0, 0, 4, 6, 10], text: v => `명중할 때마다 독 1중첩(최대 5), 매 라운드 중첩당 내 공격력의 ${v}% 피해` },
   stun: { label: '기절', kinds: ['weapon', 'accessory'], values: [0, 0, 0, 10, 15, 20], text: v => `명중하면 ${v}% 확률로 기절시켜 그 라운드 반격을 막음` },
   parry: { label: '가드', kinds: ['armor', 'accessory'], values: [0, 0, 0, 20, 30, 40], text: v => `공격할 때 ${v}% 확률로 자세를 잡아 다음 반격을 막아 냄` },
 };
@@ -152,7 +154,7 @@ export const enemySkill = (name: string, tier: number): EnemySkill | undefined =
   const grade = gradeForTier(tier);
   if (grade < 3) return undefined;
   const ids = ENEMY_SKILL_IDS;
-  const id = BOSS_SKILLS[name.trim().replace(/ /g, '_')] || ids[[...name].reduce((h, ch) => h * 31 + ch.charCodeAt(0), 7) % ids.length];
+  const id = BOSS_SKILLS[name.trim().replace(/ /g, '_')] || foeTraits(name)?.skill || ids[[...name].reduce((h, ch) => h * 31 + ch.charCodeAt(0), 7) % ids.length];
   return { id, value: id === 'keen' ? (grade >= 4 ? 18 : 19) : Math.max(1, Math.round(SKILLS[id].values[grade] / 2)) };
 };
-export const enemySkillText = (s: EnemySkill) => `${SKILLS[s.id].label} — ${s.id === 'thorns' ? `내가 준 피해의 ${s.value}%를 되돌려 받음` : s.id === 'lifesteal' ? `입힌 피해의 ${s.value}%만큼 회복` : s.id === 'double' ? `${s.value}% 확률로 한 번 더 반격` : s.id === 'keen' ? `치명타 확률 ${(21 - s.value) * 5}%` : s.id === 'guard' ? `보호막 ${s.value}` : `매 라운드 HP ${s.value} 회복`}`;
+export const enemySkillText = (s: EnemySkill) => `${SKILLS[s.id].label} — ${s.id === 'thorns' ? `내가 준 피해의 ${s.value}%를 되돌려 받음` : s.id === 'lifesteal' ? `입힌 피해의 ${s.value}%만큼 회복` : s.id === 'double' ? `${s.value}% 확률로 한 번 더 반격` : s.id === 'keen' ? `치명타 확률 ${(21 - s.value) * 5}%` : s.id === 'guard' ? `최대 HP의 ${s.value}% 보호막` : `매 라운드 최대 HP의 ${s.value}% 회복`}`;

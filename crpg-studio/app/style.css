@@ -1605,6 +1605,9 @@ details[open]>summary .storyPreview{display:none}
   .playBoard{grid-template-areas:'tabs' 'status' 'scene' 'side'}
   .playBoard.phoneSide{grid-template-areas:'tabs' 'side'}
   .playBoard .phoneTabs{grid-area:tabs;display:flex;gap:6px;position:sticky;top:0;z-index:9;padding:6px 0;background:#f8f9fb}
+  /* The last tab's beating "!" dot and its ring reach past the screen edge: the side scrollbar came and went every beat
+     and the whole screen twitched (recording, 2026-12-01). clip, not hidden, so the sticky tabs still stick. */
+  .playPage{overflow-x:clip}
   .playBoard:not(.phoneSide) .playLogPanel,.playBoard.phoneSide .playStatus,.playBoard.phoneSide .playScenePanel,.playLogPanel .sideTabs{display:none}
 }
 .phoneTabs{display:none}
@@ -1685,3 +1688,34 @@ details[open]>summary .storyPreview{display:none}
 @keyframes energySpin{to{transform:rotate(360deg)}}
 @keyframes energyGlow{0%,100%{box-shadow:0 0 0 6px rgba(252,211,77,.18),0 8px 24px rgba(245,183,46,.45)}50%{box-shadow:0 0 0 12px rgba(252,211,77,.08),0 8px 24px rgba(245,183,46,.45)}}
 @media (prefers-reduced-motion:reduce){.energyGate,.energyCard,.energyIcon,.energyRays{animation:none}}
+/* Game clear popup (mobile-game style): confetti, crown, letters dropping in, three stars. */
+.clearGate{position:fixed;inset:0;z-index:61;display:grid;place-items:center;padding:16px;overflow:hidden;background:radial-gradient(circle at 50% 40%,rgba(80,52,0,.55),rgba(6,8,18,.88) 70%);backdrop-filter:blur(4px);animation:energyFade .3s ease-out}
+.clearCard{position:relative;overflow:hidden;width:min(380px,100%);padding:30px 22px 20px;border-radius:26px;text-align:center;color:#fff;background:linear-gradient(170deg,#2b2150 0%,#171a36 55%,#0f1226 100%);border:2px solid rgba(252,211,77,.55);box-shadow:0 0 0 4px rgba(252,211,77,.12),0 0 60px rgba(252,190,40,.35),0 24px 60px rgba(0,0,0,.6);animation:clearPop .6s cubic-bezier(.2,1.4,.4,1)}
+.clearCard>*{position:relative}
+.clearCrown{width:92px;height:92px;margin:0 auto 6px;border-radius:50%;display:grid;place-items:center;color:#7a4a00;background:radial-gradient(circle at 35% 30%,#fffbe0 0%,#fcd34d 45%,#d99a0b 100%);animation:clearDrop .7s cubic-bezier(.2,1.5,.4,1) both,energyGlow 2.2s ease-in-out .7s infinite}
+.clearTitle{margin:4px 0 6px;font-size:40px;font-weight:900;letter-spacing:1px;line-height:1.1;white-space:nowrap}
+.clearTitle span{display:inline-block;background:linear-gradient(180deg,#fffbe0 0%,#fde68a 40%,#f59e0b 75%,#b45309 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 3px 0 #6b3a00) drop-shadow(0 0 12px rgba(252,190,40,.55));animation:clearLetter .5s cubic-bezier(.2,1.6,.4,1) both}
+.clearStars{display:flex;justify-content:center;align-items:flex-end;gap:6px;margin-bottom:12px}
+.clearStars svg{color:#fcd34d;fill:#fcd34d;filter:drop-shadow(0 0 8px rgba(252,211,77,.8));animation:clearStar .5s cubic-bezier(.2,1.8,.4,1) both}
+.clearStars svg:nth-child(2){width:44px;height:44px;margin-bottom:6px}
+.clearCard p{font-size:13px;line-height:1.6;color:#c3c9e0;margin:0 0 14px;word-break:keep-all}
+.clearCard p b{font-size:15px;color:#fde68a}
+.clearStats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:16px}
+.clearStats div{padding:10px 4px;border-radius:12px;background:rgba(0,0,0,.3);border:1px solid rgba(252,211,77,.18)}
+.clearStats small{display:block;font-size:11px;color:#8f98b5;margin-bottom:2px}
+.clearStats b{font-size:17px;font-weight:900;color:#fde68a;font-variant-numeric:tabular-nums}
+.clearConfetti{position:absolute;inset:0;pointer-events:none}
+.clearConfetti i{position:absolute;top:-20px;left:calc(var(--i) * 4.2%);width:8px;height:14px;border-radius:2px;background:hsl(calc(var(--i) * 47deg) 90% 62%);animation:clearFall calc(2.6s + var(--i) * .07s) linear calc(var(--i) * -.23s) infinite}
+.clearConfetti i:nth-child(3n){width:10px;height:10px;border-radius:50%}
+@keyframes clearPop{0%{opacity:0;transform:scale(.6)}100%{opacity:1;transform:none}}
+@keyframes clearDrop{0%{opacity:0;transform:translateY(-60px) scale(.5)}100%{opacity:1;transform:none}}
+@keyframes clearLetter{0%{opacity:0;transform:translateY(-40px) scale(1.6)}100%{opacity:1;transform:none}}
+@keyframes clearStar{0%{opacity:0;transform:scale(0) rotate(-90deg)}100%{opacity:1;transform:none}}
+@keyframes clearFall{0%{transform:translateY(0) rotate(0)}100%{transform:translateY(110vh) rotate(720deg)}}
+@media (max-width:380px){.clearTitle{font-size:32px}}
+@media (prefers-reduced-motion:reduce){.clearGate,.clearCard,.clearCrown,.clearTitle span,.clearStars svg,.energyRays{animation:none}.clearConfetti{display:none}}
+.partyOdds{display:block;margin-top:3px;color:#6b7280;font-size:11px}
+.sceneQuestsDone{margin-top:8px}
+.sceneQuestsDone summary{cursor:pointer;padding:4px 2px;font-size:12px;font-weight:700;color:rgba(255,255,255,.75)}
+.sceneQuestsDone li{opacity:.7;border-left-color:#4ade80}
+.sceneQuestsDone li p{font-weight:500}

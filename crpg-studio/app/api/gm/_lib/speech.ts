@@ -71,18 +71,7 @@ export const sentences = (t: string) => t.split(/(?<=[.!?…])\s+/).map(x => x.t
 // Drama-style speech is judged per sentence end: the old any-word match fired on "유연하게 대처", and its rewrite then changed clean lines.
 export const OLD_ENDING = /(?:(?<!십)시오|(?:겠|했|있|없|었|였|않|같|많|좋|맞|됐|왔|갔|봤|는|한|렸|졌)소|(?:하|이|되|가|주|보|마|리|니|지|치|키|기|려|대|내|해)오|소이다|구려|이외다|일세|이로다|하도다|전부요|무엇이요|누구요|(?:하|주|보|오)게|(?:하|이|되|드리)옵(?:니다|니까|소서)|하노라|겠노라|이니라|하느니라)[.!?…~,]*["”」']?$/;
 export const OLD_CLAUSE = /이오니|하오니|사오니|하옵고|이옵고|하오나|이오나|사옵/;
-// A nickname marked "친해지면" in a sheet is earned: from a stranger, 핍's "대장" made no sense. It leaves the habits and the example lines alike.
 export const CLOSE_AFFECTION = 20;
-export const voiceFor = (speech: string, affection: number) => {
-  const pet = speech.match(/친해지면 상대를 '([^']+)'[^,|]*부름,?\s*/);
-  return !pet || affection >= CLOSE_AFFECTION ? speech : speech.replace(pet[0], '').split(`${pet[1]}, `).join('');
-};
-// Scenes have no check like the one talk lines get: "이번엔 네가 이겼어" came back in four scenes in a row. A quote already said is dropped.
-export const QUOTED = /["“]([^"”]+)["”]/g;
-export const dropRepeatedQuotes = (text: string, history: string[]) => {
-  const quotes = history.flatMap(h => [...h.matchAll(QUOTED)].map(m => m[1])), said = quotes.flatMap(sentences);
-  // Whole quotes too: "대장… 이번엔" splits at the dots where "대장, 이번엔" doesn't, so its sentences alone look new.
-  const kept = text.replace(QUOTED, (all, q: string) => { const lines = sentences(q); return quotes.some(y => repeats(q, y)) || (lines.length && lines.every(x => said.some(y => repeats(x, y)))) ? '' : all; }).replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
-  return kept.replace(/【[^】]*】/, '').trim() ? kept : text;
-};
+// A nickname marked 친해지면 in a sheet stays in it: when the two are close enough is the writer's call (user 2026-12-01).
+export const voiceFor = (speech: string, _affection?: number) => speech;
 export const oldSpeech = (t: string) => t.split(/(?<=[.!?…]["”」']?)\s+|\n+/).some(x => OLD_ENDING.test(x.trim()) || OLD_CLAUSE.test(x));

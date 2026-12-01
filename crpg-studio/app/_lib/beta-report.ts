@@ -51,7 +51,7 @@ export function stuckStretches(records: TurnRecord[], games: GameInfo[], saves: 
 }
 // Why a save looks stuck (empty when it doesn't). Talk turns aren't 플레이어: lines, so a long talk never counts.
 export function stuckReasons(s: Session): string[] {
-  if (s.dead || s.log.length < 2) return [];
+  if (s.dead || s.goalCompleted || s.log.length < 2) return [];
   const why: string[] = [];
   const onGoal = actsOf(s.log.slice(goalChanged(s))).length;
   if (onGoal >= STUCK_TURNS) why.push(`같은 목표에 ${onGoal}턴째`);
@@ -63,7 +63,7 @@ export function stuckReasons(s: Session): string[] {
 
 const saveSummary = (v: VisitorSave, gameName: (id: string) => string) => {
   const s = v.session;
-  return { key: `${v.gameId}-${v.pid}`, game: gameName(v.gameId), level: s.level || 1, hp: s.hp, dead: !!s.dead, gold: s.characterGold, goal: currentGoalOf(s), progress: s.storyPoints || 0, acts: actsOf(s.log).length, logLength: s.log.length, recent: s.log.slice(-12), stuck: stuckReasons(s) };
+  return { key: `${v.gameId}-${v.pid}`, game: gameName(v.gameId), level: s.level || 1, hp: s.hp, dead: !!s.dead, done: !!s.goalCompleted, gold: s.characterGold, goal: currentGoalOf(s), progress: s.storyPoints || 0, acts: actsOf(s.log).length, logLength: s.log.length, recent: s.log.slice(-12), stuck: stuckReasons(s) };
 };
 
 export function betaReport(events: BetaEvent[], saves: VisitorSave[], games: GameInfo[], read: Set<string>, now = Date.now(), records: TurnRecord[] = []) {

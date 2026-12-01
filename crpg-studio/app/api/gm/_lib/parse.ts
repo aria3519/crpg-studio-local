@@ -16,6 +16,8 @@ export const takeSettled = (text: string) => ({
 // What the writer says happened, one tag a line under "---" (prompt-writer.ts). The bookkeeper doesn't judge these: no tag, it
 // didn't happen (user 2026-11-27).
 const tagsOf = (tail: string, name: string) => [...tail.matchAll(new RegExp(`\\[${name}\\s*[:：]\\s*([^\\]]+)\\]`, 'g'))].map(m => m[1].split('|').map(x => x.trim()));
+// The beats the writer says happened ([단계 완료: 그 줄], a bare one meaning the current goal's next): the game marks them as told.
+const stepsSaid = (tail: string) => [...tail.matchAll(/\[단계\s*완료\s*(?:[:：]\s*([^\]]*))?\]/g)].map(m => (m[1] || '').trim()).slice(0, 4);
 const XP: Record<string, string> = { '작은 성취': 'minor', '큰 성취': 'deed', '사건 해결': 'event' };
 const signed = (s = '') => Number(s.replace(/[^\d+-]/g, '')) || 0;
 // A choice's own tags: the place it goes to, whom it speaks to, whom it fights.
@@ -26,6 +28,10 @@ export const choiceOf = (line: string) => {
 // A talk is told only some of them; the rest read as nothing happened.
 const readTags = (tail: string, data: any, seen: string[]) => {
   data.completedQuests = tagsOf(tail, '끝남').map(t => t[0]).filter(Boolean);
+  // The goal the hero follows from now on, the writer's call (user 2026-12-01); the game only sets it.
+  data.focusGoal = (tagsOf(tail, '목표')[0]?.[0] || '').trim().slice(0, 80);
+  // A companion leaving the hero is the writer's call too ([떠남: 이름]); the game no longer sends one home on its own.
+  data.leaves = tagsOf(tail, '떠남').map(t => t[0]).filter(Boolean);
   data.failedQuests = tagsOf(tail, '실패').map(t => t[0]).filter(Boolean);
   // A first meeting is the bookkeeper's record (who was met); how anyone's goodwill moved is the writer's (no first impression: a first meeting starts at 0, user 2026-11-27).
   const moved = tagsOf(tail, '호감').map(([name = '', by = '', because = '']) => ({ name, by: signed(by), because })).filter(x => x.name);
@@ -50,10 +56,10 @@ const KIND: Record<string, string> = { 무기: 'weapon', 방어구: 'armor', 장
 // or a fight the game opens. Only a tag standing on its own line counts, not one on a numbered choice.
 const ownTag = (tail: string, name: string) => tail.split('\n').map(l => l.trim()).find(l => new RegExp(`^\\[${name}\\s*[:：]`).test(l))?.replace(new RegExp(`^\\[${name}\\s*[:：]\\s*`), '').replace(/\]\s*$/, '').split('|').map(x => x.trim()) || [];
 const answeredByTag = (tail: string, data: any) => {
-  const [no = ''] = ownTag(tail, '안\\s*됨'), [to = '', ...more] = ownTag(tail, '이동'), [foe = ''] = ownTag(tail, '전투');
+  const [no = ''] = ownTag(tail, '안\\s*됨'), [to = '', ...more] = ownTag(tail, '이동'), [foe = '', how = ''] = ownTag(tail, '전투');
   if (no) data.refused = no.slice(0, 300);
   else if (to) { data.moveTo = to; data.meet = more.find(x => /^상대\s*[:：]/.test(x))?.replace(/^상대\s*[:：]\s*/, '') || ''; }
-  else if (foe) data.fightNow = foe;
+  else if (foe) data.fightNow = /^(겨루기|목숨)$/.test(how) ? `${foe} | ${how}` : foe;
 };
 
 type Ctx ={ body: GmBody; state: GmState; data: any; prewritten: string; mode: string; partner: string };
@@ -81,7 +87,7 @@ export function readWritten(c: Ctx) {
     }).filter(l => l && !FOREIGN_SCRIPT.test(l));
     const end = tail.match(/\[대화\s*끝(?:\s*[:：]\s*([^\]]+))?\]/);
     talkWritten = lines.length > 0;
-    data.stepDone = /\[단계\s*완료\]/.test(tail);
+    data.stepDone = stepsSaid(tail);
     data.line = lines.join('\n'); data.text = ''; data.playerLine = ''; data.gesture = gestureW || asides[0] || '';
     // How the partner knows a thing is what the writer put in the gesture, not the bookkeeper's guess.
     const clue = asideClue(partner, asides, Array.isArray(state.inventory) ? state.inventory.filter((n: unknown): n is string => typeof n === 'string') : []);
@@ -104,7 +110,7 @@ export function readWritten(c: Ctx) {
     const [story, tail0 = '']: string[] = prewritten.split(/(?:^|\n)\s*-{3,}\s*(?:\n|$)/), tail = namedTags(tail0, state);
     data.text = story.trim();
     // The writer says whether the goal's step happened in what it wrote (prompt-writer.ts); a redraw carries no tag.
-    data.stepDone = /\[단계\s*완료\]/.test(tail);
+    data.stepDone = stepsSaid(tail);
     const read = tail.split('\n').map(l => l.match(/^\s*\d\s*[.)]\s*(.+)$/)?.[1]?.trim() || '').filter(Boolean).slice(0, 3).map(l => choiceOf(l)).map(c => ({ ...c, do: c.do.replace(/^나는\s+/, '') })).filter(c => c.do);
     data.choices = read.map(c => c.do);
     data.goes = read;
@@ -147,5 +153,7 @@ export function readWritten(c: Ctx) {
       data.choices = [];
     }
   }
+  // A fight's opening is the writer's too (user 2026-12-01); its numbers stay the game's, so only the prose is taken.
+  if (prewritten && mode === 'combat') data.text = prewritten.split(/(?:^|\n)\s*-{3,}/)[0].trim().slice(0, 1500);
   return talkWritten;
 }
