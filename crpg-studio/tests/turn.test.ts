@@ -1117,7 +1117,8 @@ test('a goal the writer says has ended closes and opens its next step; the game 
   const s0: Session = JSON.parse(renamePlaces(readFileSync(path.join(root, 'tests', 'fixtures', 'stuck-mudlane.json'), 'utf8')));
   const g = gameOf(s0.gameId), q = '견습 순찰로 진흙 골목의 장물 거래 단속하기', next = '카시아가 빼돌린 물건의 행방 쫓기';
   const told = gmGoal(g, s0).goalStates.find(x => x.goal === q);
-  assert.deepEqual(told, { goal: q, states: ['계속', '끝남'], left: 0, opensNext: next }, 'the writer is told nothing is left and what opens');
+  // The fight is done; 에드리아's report is left (user 2026-12-03: the patrol closes at the giver's report).
+  assert.deepEqual(told, { goal: q, states: ['계속', '끝남'], left: 1, opensNext: next }, 'the writer is told the report is left and what opens');
   const read = (tag: string) => { const data: Record<string, unknown> = {}; readWritten({ body: {} as never, state: {} as never, data, prewritten: `【진흙 골목 · 낮】 창고 앞에 섭니다.\n---\n${tag}\n1. 간다`, mode: '', partner: '' }); return data; };
   const scene = (data: Record<string, unknown>) => applyReply(g, structuredClone(s0), { text: '【진흙 골목 · 낮】 창고 앞에 섭니다.', choices: ['간다'], ...data }, '창고의 검을 모은다.').session;
   const kept = scene(read(`[목표 상태: ${q} | 계속]`));
