@@ -153,6 +153,34 @@ function GameClear({ game, boss, level, acts, gold, onFeedback, onClose }: { gam
     </div>
   </div>;
 }
+// The ending screen that stays once the 후일담 is read (user 2026-12-03: a mobile game's clear screen, not a plain one).
+function EndingScreen({ game, session, epilogue, onNew, onLeave, leaveLabel, onFeedback }: { game: Game; session: Session; epilogue?: string; onNew: () => void; onLeave: () => void; leaveLabel: string; onFeedback?: () => void }) {
+  const boss = finalBoss(game) || '', art = prologueImage(game), rep = session.reputation || 0, party = session.party || [];
+  const title = session.characterValues?.realm || START_PROFILES[game.wizardStart || '']?.job || '모험가';
+  const stats: [React.ReactNode, string, string][] = [
+    [<Star key="l" size={16}/>, '최종 레벨', `Lv.${session.level || 1}`], [<Swords key="p" size={16}/>, '전투력', formatPower(playerPower(game, session))],
+    [<Footprints key="a" size={16}/>, '행동', playerActs(session).toLocaleString('ko-KR')], [<Coins key="g" size={16}/>, '골드', (session.characterGold ?? 0).toLocaleString('ko-KR')],
+    [<Award key="r" size={16}/>, '명성', reputationRank(rep)], [<Users key="c" size={16}/>, '동료', `${party.length}명`]];
+  return <div className="endingGate" role="dialog" aria-modal="true" aria-labelledby="endingTitle">
+    {art && <img className="endingBackdrop" src={art} alt="" aria-hidden="true"/>}
+    <div className="endingSparks" aria-hidden="true">{Array.from({ length: 18 }, (_, i) => <i key={i} style={{ '--i': i, left: `${(i * 53) % 100}%` } as React.CSSProperties}/>)}</div>
+    <div className="endingCard">
+      <div className="endingArt">{art && <img src={art} alt=""/>}<span className="endingRibbon">STORY CLEAR</span></div>
+      <div className="endingHero">
+        <div className="endingPortrait"><img src={playerPortraitSrc(game)} alt="플레이어 캐릭터"/><span>Lv.{session.level || 1}</span></div>
+        <small>{title}</small>
+      </div>
+      <h2 id="endingTitle" className="endingTitle">THE END</h2>
+      <p className="endingGame">{game.name}</p>
+      {boss && <p className="endingBoss"><Trophy size={15}/> {boss} 토벌</p>}
+      {epilogue && <blockquote className="endingQuote">{epilogue}</blockquote>}
+      <div className="endingStats">{stats.map(([icon, label, value]) => <div key={label}>{icon}<small>{label}</small><b>{value}</b></div>)}</div>
+      {party.length > 0 && <div className="endingParty">{party.map(n => <span key={n}>{n}</span>)}</div>}
+      <button type="button" className="energyOk" onClick={onNew}><RotateCcw size={18}/> 새 모험 시작</button>
+      <div className="endingLinks"><button type="button" className="energyLater" onClick={onLeave}>{leaveLabel}</button>{onFeedback && <button type="button" className="energyLater" onClick={onFeedback}>소감 남기기</button>}</div>
+    </div>
+  </div>;
+}
 function NpcCutIn({ npc, art, onDone }: { npc: string; art?: string; onDone: () => void }) {
   useEffect(() => { const t = setTimeout(onDone, 1250); return () => clearTimeout(t); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return <div className="cutIn cutInSweep" aria-hidden="true">
@@ -754,7 +782,9 @@ export default function Home() {
     void startTalk(sought);
   }, [view, busy, reading, sought, session.mode, session.threat, session.pendingCheck, session.sceneNpcs, session.handledNpcs, session.metNpcs]); // eslint-disable-line react-hooks/exhaustive-deps
   const streaming = busy && !session.mode && !!liveScene.trim();
-  const vnPages = reading ? readPages : streaming ? toPages(liveScene) : [];
+  // The ending scene waits behind GAME CLEAR until its 엔딩 보기 (user 2026-12-03: 엔딩 보기를 누르면 엔딩이 나와야지).
+  const endingWaits = (session.bossDown || session.goalCompleted) && !clearClosed;
+  const vnPages = endingWaits ? [] : reading ? readPages : streaming ? toPages(liveScene) : [];
   const vnAt = Math.min(vnPage, Math.max(0, vnPages.length - 1));
   const finishReading = () => setReadDone(readKey);
   const nextPage = () => { if (vnAt + 1 < vnPages.length) setVnPage(vnAt + 1); else if (reading) finishReading(); };
@@ -1297,7 +1327,8 @@ export default function Home() {
       const out = applyReply(game, next, data, message, { event, diceResult, debug });
       if (out.notice) setAffBurst({ lines: out.notice.split(' · '), key: Date.now() });
       if (out.repBurst) setRepBurst({ ...out.repBurst, key: Date.now() });
-      if (out.questClear) { reportClearAgain(next, out.questClear.quests, '턴 결과'); setQuestClear(prev => mergeClear(prev, { ...out.questClear!, key: Date.now() })); }
+      // The ending turn's goals close under GAME CLEAR, without a quest clear window of their own (user 2026-12-03).
+      if (out.questClear && !out.session.goalCompleted) { reportClearAgain(next, out.questClear.quests, '턴 결과'); setQuestClear(prev => mergeClear(prev, { ...out.questClear!, key: Date.now() })); }
       if (out.levelBurst) setLevelBurst({ level: out.levelBurst, key: Date.now() });
       setSession(keepMemories(out.session));
       const joined = Object.keys(out.session.tempParty || {}).find(n => !next.tempParty?.[n]);
@@ -1667,7 +1698,7 @@ export default function Home() {
     // (6th playtest, 2026-12-01). The scene's own turn ends the game.
     const closed = c.result === 'win' ? applyReply(game, { ...withPrize, bossDown: undefined }, {}, '전투 결과:', { settle: true }) : undefined;
     const settledWin: Session = { ...(closed?.session || withPrize), ...(bossDown ? { bossDown: true } : {}) };
-    if (closed?.questClear) { reportClearAgain(withPrize, closed.questClear.quests, '전투 정산'); setQuestClear(prev => mergeClear(prev, { ...closed.questClear!, key: Date.now() })); }
+    if (closed?.questClear && !bossDown) { reportClearAgain(withPrize, closed.questClear.quests, '전투 정산'); setQuestClear(prev => mergeClear(prev, { ...closed.questClear!, key: Date.now() })); }
     else if (closed?.levelBurst) setLevelBurst({ level: closed.levelBurst, key: Date.now() });
     setSession(settledWin);
     const found = respected ? `${c.npc}${josa(c.npc, '와')}의 겨루기였습니다` : !prize ? (part ? `쓰러진 ${c.npc}에게서 ${part.name}${josa(part.name, '을')} 거두었습니다` : `${c.npc}${josa(c.npc, '이')} 지니고 있던 돈 ${gold}골드를 손에 넣었습니다`) : c.monster ? `쓰러진 ${c.npc} 곁에 ${prize.name}${josa(prize.name, '이')} 떨어져 있었습니다` : `${c.npc}${josa(c.npc, '이')} 지니고 있던 ${prize.name}${josa(prize.name, '을')} 손에 넣었습니다`;
@@ -1948,7 +1979,9 @@ export default function Home() {
     {view === 'library' && !ready && <main className="libraryPage loadingPage" aria-busy="true" aria-live="polite"><section className="loadingHero"><div className="loadingRune"><span className="loadingRing" /><span className="loadingRing two" /><span className="loadingDie"><Dices size={44} /></span></div><div className="loadingEyebrow">CRPG STUDIO</div><h1>모험을 준비하는 중</h1><p className="loadingLines"><span>지도를 펼치는 중…</span><span>주사위를 굴리는 중…</span><span>인물들을 불러 모으는 중…</span><span>이야기를 엮는 중…</span></p><div className="loadingBar"><span /></div></section><div className="gameGrid">{[0, 1, 2, 3].map(i => <div className="gameCard skeletonCard" key={i} style={{ animationDelay: `${i * 0.12}s` }}><div className="gameCover" /><div className="gameInfo"><i /><i /><i /></div></div>)}</div></main>}
     {view === 'library' && ready && <main className="libraryPage"><div className="pageHeading"><div><div className="eyebrow">{publicBeta ? 'OPEN BETA' : 'YOUR GAME LIBRARY'}</div><h1>{publicBeta ? 'CRPG 베타 테스트' : '내가 만든 CRPG'}</h1><p>{publicBeta ? '게임을 골라 플레이해 보세요. 진행은 이 브라우저에 자동 저장되고, 의견은 오른쪽 위 버튼으로 보내 주세요.' : '프롬프트로 나만의 CRPG를 만들고 보드에서 플레이하세요.'}</p></div>{!publicBeta && <button className="btn primary" onClick={create}><Plus size={17} /> 새 게임 제작</button>}</div><div className="libraryToolbar"><h2>{publicBeta ? '게임' : '내 게임'} <span>{games.length}</span></h2>{!publicBeta && <><button className="btn" onClick={() => fileRef.current?.click()}><Upload size={16} /> JSON 가져오기</button><input ref={fileRef} hidden type="file" accept=".json,application/json" onChange={e => importGame(e.target.files?.[0])} /></>}</div>{publicBeta && !games.length && <p className="tip">지금 플레이할 수 있는 게임을 불러오지 못했습니다. 잠시 후 새로고침해 주세요.</p>}<div className="gameGrid">{games.map(g => <article className="gameCard" key={g.id}><div className="gameCover">{g.cover ? <img src={g.cover} alt={`${g.name} 표지`} /> : <div className="coverFallback"><Dices size={52} /><span>YOUR ADVENTURE AWAITS</span></div>}<span className="coverChip">CRPG · {g.playMode === 'multi' ? `${g.minPlayers || 2}~${g.maxPlayers || 4}인` : '싱글'}</span></div><div className="gameInfo"><h3>{g.name}</h3><p>{g.description || '게임 소개가 없습니다.'}</p><div className="gameActions"><button className="btn primary" onClick={() => start(g)}><Play size={15} /> 플레이</button>{!publicBeta && <><button className="btn" onClick={() => { setSelected(g.id); setTab('prompt'); setView('edit'); }}><Settings2 size={15} /> 편집</button><button className="iconButton" title="JSON 다운로드" onClick={() => exportGame(g)}><Download size={17} /></button><button className="iconButton dangerIcon" title="삭제" onClick={() => remove(g)}><Trash2 size={17} /></button><label className="betaToggle" title="끄면 베타 테스트 게임 목록에서 숨깁니다"><input type="checkbox" checked={!g.betaHidden} onChange={() => toggleBeta(g)} /> 베타 공개</label></>}</div></div></article>)}{!publicBeta && <button className="createCard" onClick={create}><span className="createIcon"><Plus size={28} /></span><strong>새 게임 만들기</strong><small>나만의 세계를 만들어 보세요</small></button>}</div></main>}
     {(turnsOutPreview || publicBeta && betaTurns?.signedIn && betaTurns.total > 0 && betaTurns.left === 0) && !turnsOutClosed && <TurnsOut total={betaTurns?.total || 500} onFeedback={() => { setTurnsOutClosed(true); setFeedbackOpen(true); }} onClose={() => setTurnsOutClosed(true)}/>}
-    {(clearPreview || view === 'play' && session.goalCompleted && !busy) && !clearClosed && <GameClear game={game.name || ''} boss={finalBoss(game) || ''} level={session.level || 1} acts={playerActs(session)} gold={session.characterGold ?? 0} onFeedback={publicBeta ? () => { setClearClosed(true); setFeedbackOpen(true); } : undefined} onClose={() => setClearClosed(true)}/>}
+    {/* Once the ending is written; 엔딩 보기 opens the ending scene (the last one the writer wrote, so a reloaded save shows it too). */}
+    {(clearPreview || view === 'play' && session.goalCompleted && !busy) && !clearClosed && <GameClear game={game.name || ''} boss={finalBoss(game) || ''} level={session.level || 1} acts={playerActs(session)} gold={session.characterGold ?? 0} onFeedback={publicBeta ? () => { setClearClosed(true); setFeedbackOpen(true); } : undefined} onClose={() => { setClearClosed(true); const items = groupLog(session.log), at = items.map(it => it.kind === 'entry' && /^GM:/.test(it.entry)).lastIndexOf(true); if (at >= 0) { setFreshFrom(at); setReadDone(''); setVnPage(0); } }}/>}
+    {view === 'play' && session.goalCompleted && clearClosed && !busy && vnPages.length === 0 && (() => { const last = groupLog(session.log).filter(it => it.kind === 'entry' && /^GM:/.test(it.entry)).at(-1); const epilogue = last && last.kind === 'entry' ? toPages(last.entry.replace(/^GM:\s*/, '')).at(-1)?.text : undefined; return <EndingScreen game={game} session={session} epilogue={epilogue} onNew={newGame} onLeave={() => { if (publicBeta) { setView('library'); return; } setView('edit'); setTab('prompt'); }} leaveLabel={publicBeta ? '게임 목록으로' : '스튜디오로 돌아가기'} onFeedback={publicBeta ? () => setFeedbackOpen(true) : undefined}/>; })()}
     {ask && <ConfirmBox ask={ask} onAnswer={yes => { setAsk(null); ask.done(yes); }}/>}
     {feedbackOpen && <FeedbackDialog gameId={view === 'play' ? game.id : ''} snapshot={view === 'play' ? { level: session.level || 1, goal: currentGoalOf(session), log: session.log.slice(-15) } : undefined} onClose={() => setFeedbackOpen(false)} />}
 
