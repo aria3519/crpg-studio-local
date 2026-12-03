@@ -135,12 +135,6 @@ export function applyReply(game: Game, current: Session, data: any, message: str
       const b = beatNamed(game, { ...current, delivered: [...(current.delivered || []), ...judged.map(x => x.then)] }, t);
       if (b && !judged.includes(b)) { judged.push(b); if (note.trim()) beatNotes[b.then] = note.trim().slice(0, 200); }
     }
-    // A line with a price (핍's tip) takes it when the writer marks it told, in place of its [골드] for it; one the hero can't pay
-    // is not told (G57, c675a56 turn.ts:200).
-    const purse = current.characterGold ?? startGold(game), priced = judged.filter(b => b.do === 'talk' && b.pay);
-    const beatPay = priced.reduce((a, b) => a + ((b as { pay?: number }).pay || 0), 0);
-    if (beatPay > purse) for (const b of priced) { judged.splice(judged.indexOf(b), 1); delete beatNotes[b.then]; }
-    const paidNow = beatPay > purse ? 0 : beatPay;
     // A thing the partner noticed is told once per talk (G69, c675a56 turn.ts:136).
     const noticed = current.mode === 'talk' && typeof data.howKnown === 'string' ? data.howKnown.match(/^\[소지품: [^\]]+\]/)?.[0] : undefined;
     if (noticed && current.log.slice(Math.max(0, talkStartIndex(current.log, current.talkNpc || ''))).some(l => l.startsWith(`대화-단서: ${noticed}`))) data.howKnown = '';
@@ -186,7 +180,7 @@ export function applyReply(game: Game, current: Session, data: any, message: str
     const reputation = clampReputation((current.reputation || 0) + repDelta);
     // A goal's purse is the game's; the writer's [골드] is only what the scene itself moved (a trade, a bribe). Never below 0.
     const goldBefore = current.characterGold ?? startGold(game);
-    const goldDelta = Math.max(-goldBefore, (paidNow ? -paidNow : typeof data.goldDelta === 'number' && Number.isFinite(data.goldDelta) ? Math.round(data.goldDelta) : 0) + questSum('gold'));
+    const goldDelta = Math.max(-goldBefore, (typeof data.goldDelta === 'number' && Number.isFinite(data.goldDelta) ? Math.round(data.goldDelta) : 0) + questSum('gold'));
     const characterGold = goldBefore + goldDelta;
     // A big deed gets its own fanfare instead of a quiet log line.
     if (Math.abs(repDelta) >= 300 && !questLog.done.length) fx.repBurst = { delta: repDelta, total: reputation };

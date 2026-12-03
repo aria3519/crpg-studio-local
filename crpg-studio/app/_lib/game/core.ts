@@ -750,7 +750,7 @@ export const stuckCause = (g: Game, s: Session): string => {
     case 'talk': {
       const talks = log.filter(l => new RegExp(`^시스템: ${b.npc}[와과] 대화를 시작했습니다`).test(l)).length, look = !metNames(s).includes(b.npc) && NPC_LOOKS[b.npc];
       const why = wasTold(s.delivered, b.then) ? `장면은 전달됐지만 ${b.npc}${josa(b.npc, '와')}의 대화가 끝나지 않음`
-        : talks ? (b.pay ? `${b.npc}에게 ${b.pay}골드를 내야 하는데 값을 치르지 않음 (대화 ${talks}번)` : `${b.npc}${josa(b.npc, '와')} ${talks}번 대화했지만 준비된 장면이 전달되지 않음`)
+        : talks ? `${b.npc}${josa(b.npc, '와')} ${talks}번 대화했지만 준비된 장면이 전달되지 않음`
         : `${b.npc}${look ? `(${look})` : ''}${josa(b.npc, '와')}의 대화가 한 번도 열리지 않음${away ? ` — ${away}` : ''}`;
       return `${step} ${b.npc}${josa(b.npc, '와')} 대화: ${why}`;
     }

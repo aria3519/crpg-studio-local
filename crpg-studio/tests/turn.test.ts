@@ -1164,17 +1164,17 @@ test('number rules: like gap, giver goodwill, nothing paid twice after a fight',
 
 // Read from the old game code (c675a56) and put back: a price taken for a paid line (G57), region stories by fame (G77),
 // the cast cap per goal (G76), no harm in an arrival scene (G74).
-test('price for a paid line, region stories by fame, cast cap, arrival without harm', () => {
+test('a paid tip moves the writer\'s [골드] as given, region stories by fame, cast cap, arrival without harm', () => {
   const s0: Session = JSON.parse(renamePlaces(readFileSync(path.join(root, 'tests', 'fixtures', 'stuck-mudlane.json'), 'utf8')));
   const g = gameOf(s0.gameId), core = require('../app/_lib/game/core');
   const next = '카시아가 빼돌린 물건의 행방 쫓기', tip = core.goalPath(g, next)[0];
   const at = (gold: number): Session => ({ ...s0, quests: [next], focus: next, characterGold: gold, mode: 'talk', talkNpc: '핍' });
-  const told = (s: Session) => applyReply(g, structuredClone(s), { line: '회색 탑 폐허로 간다더라.', choices: [], stepDone: [tip] }, '값은 치를게요.').session;
-  const paid = told(at(50));
-  assert.equal(paid.characterGold, 47, 'the line takes its 3 gold');
+  const told = (s: Session, goldDelta: number) => applyReply(g, structuredClone(s), { line: '회색 탑 폐허로 간다더라.', choices: [], stepDone: [tip], goldDelta }, '50골드 드릴게요.').session;
+  // 권민재 2026-12-03: 핍 asked 50, the writer wrote [골드: -50], and the game took the line's own 3 instead (G57).
+  const paid = told(at(245), -50);
+  assert.equal(paid.characterGold, 195, 'the writer\'s amount, not a price of the game\'s');
   assert.equal((paid.delivered || []).length, (s0.delivered || []).length + 1);
-  const broke = told(at(1));
-  assert.equal((broke.delivered || []).length, (s0.delivered || []).length, 'not told without the money');
+  assert.equal(told(at(20), -50).characterGold, 0, 'never below 0');
   const fame = (rep: number) => core.offerableJobs(g, { ...s0, reputation: rep }).map((j: { q: string }) => j.q);
   assert.ok(fame(0).length < fame(100000).length, 'higher-rank region stories open with fame');
   const goal = s0.quests![0];
