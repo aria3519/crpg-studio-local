@@ -631,10 +631,18 @@ const beatNow = (g: Game, s: Session) => { const goal = currentGoalOf(s), beats 
 // asked; 회색 탑's 광신도 while the decision before it was still open). Not only the current goal's first beat: 권민재's 불량배 fight never reached the writer
 // while an earlier beat stood unmarked or another goal was followed (2026-12-01). No cool-down after a flight either: the writer
 // decides whether the foe comes after the hero.
+// The next step's fights storyFights brings on before that goal opens (회색 탑's 해골 병사 fought while 카시아 was still open,
+// 2026-12-03): the writer is given them to mark like any line (goalPaths) and the game keeps the mark (beatNamed), so the
+// goal opens with the fight already done. Before, the game called it "a prepared line's fight" with no line to mark it on.
+export const aheadFights = (g: Game, s: Session): { q: string; b: Beat }[] => {
+  const open = questsOf(s), boss = finalBoss(g);
+  return open.flatMap(q => { const n = nextStepOf(g, q); return n && !open.some(o => alikeQuest(o, n.q)) ? n.beats.filter(b => b.do === 'defeat' && b.foe !== boss && !wasTold(s.delivered, b.then)).map(b => ({ q: n.q, b })) : []; })
+    .filter((x, i, a) => a.findIndex(y => y.b === x.b) === i);
+};
 export const storyFights = (g: Game, s: Session): { foe: string; at: string[]; then: string; person?: boolean }[] => {
   const genre = defaultMapGenre(g), boss = finalBoss(g);
   const goals = [currentGoalOf(s), ...questsOf(s)].filter((q, i, a) => q && a.indexOf(q) === i);
-  const fights = goals.flatMap(q => [...(stepOf(g, q)?.beats || []).filter(b => !wasTold(s.delivered, b.then)), ...(nextStepOf(g, q)?.beats || [])])
+  const fights = goals.flatMap(q => [...(stepOf(g, q)?.beats || []).filter(b => !wasTold(s.delivered, b.then)), ...(nextStepOf(g, q)?.beats || []).filter(b => !wasTold(s.delivered, b.then))])
     .flatMap(b => b.do === 'defeat' && b.foe !== boss ? [{ foe: b.foe, at: b.at || [], then: b.then, ...(findFoe(genre, b.foe) ? {} : { person: true }) }] : []);
   // At 100% the final boss waits at its place; the scene brings it on when it gets there.
   const finale = boss && bossWaits(g, s) && findFoe(genre, boss) ? [{ foe: boss, at: [bossPlace(g)!], then: finaleQuest(g) || '' }] : [];
@@ -718,7 +726,7 @@ export const placeHeading = (g: Game, s: Session, text: string) => {
 export const beatNamed = (g: Game, s: Session, said: string): Beat | undefined => {
   // As before ab2bf8a (G52, G72): a bare [단계 완료] is the current goal's next line; a line in other words is read as the one it names.
   const t = said.trim(), goals = [currentGoalOf(s), ...questsOf(s)].filter((q, i, a) => q && a.indexOf(q) === i);
-  const open = goals.flatMap(q => (stepOf(g, q)?.beats || []).filter(b => !wasTold(s.delivered, b.then)));
+  const open = [...goals.flatMap(q => (stepOf(g, q)?.beats || []).filter(b => !wasTold(s.delivered, b.then))), ...aheadFights(g, s).map(x => x.b)];
   // (the goal followed now, or the only open one)
   if (!t) return (stepOf(g, currentGoalOf(s) || (questsOf(s).length === 1 ? questsOf(s)[0] : ''))?.beats || []).find(b => !wasTold(s.delivered, b.then));
   const line = (b: Beat) => `${beatGoal(b)} → ${b.then}`;
@@ -801,7 +809,8 @@ export const gmGoal = (g: Game, s: Session) => {
   // Each open goal's state, for the writer's [목표 상태] (G46): how many prepared lines are left, what opens when it ends, and
   // the states it can take. A story step has no 실패 (G61): it ends by its lines or by the player's 포기, as before 7505478.
   const goalStates = open.map(q => { const beats = stepOf(g, q)?.beats, next = nextOpened(g, q); return { goal: q, states: goalStatesOf(g, q), ...(beats ? { left: beats.filter(b => !wasTold(s.delivered, b.then)).length } : {}), ...(next ? { opensNext: next } : {}) }; });
-  const goalPaths = Object.fromEntries(open.filter(q => q !== goal).flatMap(q => { const p = goalPath(g, q, s); return p.length ? [[q, p]] : []; }));
+  const goalPaths: Record<string, string[]> = Object.fromEntries(open.filter(q => q !== goal).flatMap(q => { const p = goalPath(g, q, s); return p.length ? [[q, p]] : []; }));
+  for (const { q, b } of aheadFights(g, s)) (goalPaths[q] ||= []).push(`${beatGoal(b)} → ${b.then}`);
   return { currentGoal: goal, goalPath: goal ? goalPath(g, goal, s) : [], ...(Object.keys(goalPaths).length ? { goalPaths } : {}), goalStates, quests: [...open, ...(task && !open.some(q => alikeQuest(q, task)) ? [task] : [])] };
 };
 // The way to the final boss opens when the boss's story line (the old main story, all but its last step: the boss fight) is

@@ -1155,6 +1155,24 @@ test('a goal the writer says has ended closes and opens its next step; the game 
   assert.deepEqual(failed.quests, [q], "the writer's own errand can fail");
 });
 
+// 2026-12-03 (thr3o2djt #2190): the scene reached 회색 탑's 해골 병사 while 카시아 was still open; the game told the writer it was a
+// prepared line's fight but gave it no line to mark, the kill was lost and 에드리아's "clear the skeletons first" waited forever.
+test('a next step fight fought early can be marked by the writer and counts when that goal opens', () => {
+  const s0: Session = JSON.parse(renamePlaces(readFileSync(path.join(root, 'tests', 'fixtures', 'stuck-mudlane.json'), 'utf8')));
+  const g = gameOf(s0.gameId), q = '카시아가 빼돌린 물건의 행방 쫓기', next = '회색 탑 폐허를 차지한 해골 병사 소탕하기';
+  const before: Session = { ...s0, quests: [q], focus: q };
+  const line = gmGoal(g, before).goalPaths?.[next]?.[0] || '';
+  assert.ok(line.includes('해골 병사들이 무너져'), `the writer is given the fight's line: ${JSON.stringify(gmGoal(g, before).goalPaths)}`);
+  const scene = (s: Session, data: Record<string, unknown>) => applyReply(g, structuredClone(s), { text: '【회색 탑 폐허 · 밤】 해골 병사가 무너집니다.', choices: ['간다'], ...data }, '전투 결과: 해골 병사를 쓰러뜨렸습니다.').session;
+  const fought = scene(before, { stepDone: [line] });
+  assert.deepEqual(fought.quests, [q], 'the fight opens nothing by itself');
+  assert.ok(!storyFights(g, fought).some(f => f.foe === '해골 병사'), 'not offered again');
+  assert.deepEqual(scene(before, {}).delivered, before.delivered, 'unmarked: nothing kept');
+  const opened = scene(fought, { completedQuests: [q] });
+  assert.deepEqual(opened.quests, [next]);
+  assert.ok(gmGoal(g, opened).goalPath[0].startsWith('이미 일어남:'), gmGoal(g, opened).goalPath[0]);
+});
+
 // The main line's last step before the boss hands on to the finale goal when the writer closes it (G60, the same way as G47).
 test('closing the last main step before the boss opens the finale goal', () => {
   const s0: Session = JSON.parse(renamePlaces(readFileSync(path.join(root, 'tests', 'fixtures', 'stuck-mudlane.json'), 'utf8')));
