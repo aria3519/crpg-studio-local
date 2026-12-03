@@ -225,7 +225,7 @@ const personFight = (c: CombatState, s: Session): CombatState => {
 };
 // The fight's real numbers before it begins: startCombat also marks it begun (round 1), and the scene's reply still has to
 // open it at round 0 (its opening line, the auto battle).
-const readied = (c: CombatState, enemy: Parameters<typeof startCombat>[1]): CombatState => ({ ...startCombat(c, enemy), round: 0 });
+const readied = (c: CombatState, enemy: Parameters<typeof startCombat>[1], g?: Game): CombatState => ({ ...startCombat(c, enemy, g), round: 0 });
 // The game's own yes/no window in place of the browser's window.confirm (user 2026-12-03: it looked out of place).
 type Ask = { icon: React.ReactNode; title: string; text?: string; items?: string[]; ok: string; tone: 'good' | 'danger'; done: (yes: boolean) => void };
 function ConfirmBox({ ask, onAnswer }: { ask: Ask; onAnswer: (yes: boolean) => void }) {
@@ -782,7 +782,7 @@ export default function Home() {
     const timer = setTimeout(() => setSession(s => {
       if (s.mode !== 'combat' || !s.combat || s.combat.result) return s;
       // If the GM never answered, fight an average foe rather than stall.
-      if (s.combat.round < 1) { const combat = startCombat(s.combat, s.npcCombat?.[s.combat.npc] || null);return { ...s, combat, log: [...s.log, battleIntro(combat, s.hp, maxHpOf(game, s))] }; }
+      if (s.combat.round < 1) { const combat = startCombat(s.combat, s.npcCombat?.[s.combat.npc] || null, game);return { ...s, combat, log: [...s.log, battleIntro(combat, s.hp, maxHpOf(game, s))] }; }
       return autoBattleStep(game, s);
     }), c.round < 1 ? 1700 : c.last?.finisher ? 2600 : 1150);
     return () => clearTimeout(timer);
@@ -1400,11 +1400,11 @@ export default function Home() {
   async function startMonsterFight(foe: Foe, base: Session, lead = '', met?: number, told = false, heroStarts = false) {
     const level = met ?? foeLevel(game, base, foe), stats = enemyStats(level, !!foe.boss, foeTraits(foe.name)?.build), edge = fightEdge(game, base, foe.name);
     // Shown as it will fight from the first frame, gear included (user 2026-12-03: 29/29 showed, then 69): no stand-in numbers.
-    const next: Session = { ...base, hp: edge.hp, mode: 'combat', talkNpc: undefined, combat: readied({ npc: foe.name, monster: true, boss: !!foe.boss, level, lethal: true, foeDesc: foe.desc, power: foe.power, openCut: edge.openCut, enemyHp: stats.hp, enemyMaxHp: stats.hp, enemyDc: stats.dc, enemyDamage: stats.damage, round: 0 }, { hp: stats.hp, dc: stats.dc, damage: stats.damage, power: foe.power }),
+    const next: Session = { ...base, hp: edge.hp, mode: 'combat', talkNpc: undefined, combat: readied({ npc: foe.name, monster: true, boss: !!foe.boss, level, lethal: true, foeDesc: foe.desc, power: foe.power, openCut: edge.openCut, enemyHp: stats.hp, enemyMaxHp: stats.hp, enemyDc: stats.dc, enemyDamage: stats.damage, round: 0 }, { hp: stats.hp, dc: stats.dc, damage: stats.damage, power: foe.power }, game),
       npcCombat: { ...(base.npcCombat || {}), [foe.name]: { hp: stats.hp, dc: stats.dc, damage: stats.damage, power: foe.power } },
       suggestedActions: [], lastCheck: null, log: [...base.log, ...(base.log[base.log.length - 1]?.startsWith(`시스템: 습격! ${foe.name}`) ? [] : [heroStarts ? `시스템: 전투 시작! ${foe.name}에게 덤벼듭니다.` : `시스템: 습격! ${foe.name}${josa(foe.name, '이')} 나타났습니다.`]), ...edge.log] };
     // A foe the scene already showed attacking starts at once: one more scene told the same charge again (2026-11-20 log: wolves x3).
-    if (told && next.combat) { const combat = startCombat(next.combat, next.npcCombat?.[foe.name]); setSession({ ...next, combat, log: [...next.log, battleIntro(combat, next.hp, maxHpOf(game, next))] }); return; }
+    if (told && next.combat) { const combat = startCombat(next.combat, next.npcCombat?.[foe.name], game); setSession({ ...next, combat, log: [...next.log, battleIntro(combat, next.hp, maxHpOf(game, next))] }); return; }
     setSession(next);
     await requestGM(`${lead ? lead + ' ' : ''}${heroStarts ? `${foe.name}(${foe.desc})에게 덤벼듭니다. 전투가 시작됩니다.` : `${foe.name}(${foe.desc})${josa(foe.name, "이")} 덮쳐 옵니다. 전투가 시작됩니다.`}${edge.note}`, next);
   }
@@ -2183,7 +2183,7 @@ export default function Home() {
           {(() => {
             const foe = t.monster ? findFoe(defaultMapGenre(game), t.npc) : undefined, level = t.level ?? (foe ? foeLevel(game, session, foe) : npcLevel(session, t.npc) || 3);
             // A monster's fight is built from its tier and level (startCombat), so its 전투력 is exact; a person's numbers come from the GM.
-            const odds = foe ? fightOdds(game, session, foeCombat(t, foe.power, level, !!foe.boss)) : undefined;
+            const odds = foe ? fightOdds(game, session, foeCombat(t, foe.power, level, !!foe.boss, game)) : undefined;
             return <figcaption>{t.npc} Lv.{level}{odds && <><em className={`threatOdds odds${odds.winRate >= 0.75 ? 'Good' : odds.winRate >= 0.4 ? 'Risky' : 'Bad'}`}>{odds.label} · 승률 {Math.round(odds.winRate * 100)}%</em><small className="threatPower">전투력 {formatPower(odds.power)}</small></>}</figcaption>;
           })()}
         </figure>;

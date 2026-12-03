@@ -639,6 +639,16 @@ test('level-ups place their points by who the hero started as, and a stronger fo
   for (const lv of [4, 16]) { const o = odds(lv); assert.equal(o.mine > o.power, o.winRate > 0.5, `Lv.${lv}: 나 ${o.mine} 적 ${o.power} 승률 ${o.winRate}`); }
   assert.ok(playerPower(g, spendStat(g, { ...s, statPoints: 1 }, growthFields(g)[0].id)) >= playerPower(g, s));
 });
+// One 전투력 ladder (user 2026-12-03): the higher figure mostly wins, and the final boss is an even fight for the Lv.100 ladder hero.
+test('전투력 stands both sides on one ladder; the final boss is an even fight at Lv.100', async () => {
+  const { ladderHero, foePower, fightSim, finalBoss } = await import('../app/_lib/game/core');
+  const g = games[0], boss = finalBoss(g)!, hero = ladderHero(g, 100), c = foeCombat({ npc: boss, monster: true, level: 100 }, 10, 100, true, g);
+  const win = fightSim(g, hero, c).win;
+  assert.ok(win > 0.4 && win < 0.6, `Lv.100 vs ${boss}: ${win}`);
+  assert.ok(Math.abs(playerPower(g, hero) / foePower(g, c) - 1) < 0.15, 'an even fight reads as about equal 전투력');
+  const knight = ladderHero(g, 30);
+  for (const lv of [20, 45]) { const foe = foeCombat({ npc: '해골 병사', monster: true }, 3, lv, false, g); assert.equal(playerPower(g, knight) > foePower(g, foe), fightSim(g, knight, foe).win > 0.5, `Lv.30 vs Lv.${lv}`); }
+});
 // 투지 (user 2026-11-20: the knight never spent mana): a fighter's mana fills by fighting and, full, becomes a 필살기.
 test('a fighter\'s mana is 투지: filled by fighting, spent on a sure-hit finisher', () => {
   const t0 = turns.find(x => x.name.includes('다이어울프'))!, knight = gameOf(t0.gameId), g = { ...knight, wizardStart: '신입 모험가' } as Game;

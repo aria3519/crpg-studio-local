@@ -10,7 +10,8 @@ import { mainSections } from '../../api/prompt/_lib/reference-builder';
 import { isStaff, fitsHero, GRADE_LABELS, KIND_LABELS, SKILLS, infoOf, gearOf, bonusText, skillText, enemyGear, gradeForTier, dropChance, rollGrade, rollSkill, randomGearKind, gearName, POTIONS, healShareOf, enemySkill, enemySkillText, type EnemySkill, type Grade, type ItemInfo, type ItemKind, type Equipped } from '../items';
 import { foeTraits } from '../foe-traits';
 import { foesOf, findFoe, trophyOf, foeImage, isFoeName, isDangerous, pickEncounter, foeInText, type Foe } from '../monsters';
-import { POWER_TIERS, MAX_POWER, MAX_LEVEL, foeLevelRange, enemyStats, levelBonus, gainXp, xpToNext, earlyBoost, battleXp, questXp, deedXp, levelForTier, tierOfLevel, encounterLevel, companionStats } from '../progression';
+import { POWER_TIERS, MAX_POWER, MAX_LEVEL, foeLevelRange, enemyStats, levelBonus, gainXp, xpToNext, earlyBoost, battleXp, questXp, deedXp, levelForTier, tierOfLevel, encounterLevel, companionStats, shopTop } from '../progression';
+import { GEAR_TABLE } from '../gear-table';
 
 export type RuleItem = { name: string; detail: string; source: string };
 export const START_SECTION = /(?:주인공|플레이어|시작|초기|최초).*(?:소지품|장비|아이템|도구|물품)|(?:소지품|장비|아이템).*(?:시작|초기)/;
@@ -1077,7 +1078,12 @@ export const clampInt = (v: unknown, min: number, max: number, fallback: number)
 // The GM sizes up the opponent once; missing or out-of-range numbers fall back to an average foe.
 // With a tier, the numbers always come from the level curve (enemyStats), so older saves' cached numbers and the
 // GM's guesses don't matter; only an enemy given without a tier uses its own numbers.
-export const startCombat = (c: CombatState, enemy?: { hp?: unknown; dc?: unknown; damage?: unknown; power?: unknown } | null): CombatState => {
+// g: the game, for its final boss's strength (finaleScale); the ladder's foes and the old callers go without.
+export const startCombat = (c: CombatState, enemy?: { hp?: unknown; dc?: unknown; damage?: unknown; power?: unknown } | null, g?: Game): CombatState => {
+  const out = startPlain(c, enemy), k = g ? finaleScale(g, out) : 1;
+  return k === 1 ? out : scaleFoe(out, k);
+};
+const startPlain = (c: CombatState, enemy?: { hp?: unknown; dc?: unknown; damage?: unknown; power?: unknown } | null): CombatState => {
   const tiered = Number.isInteger(Number(enemy?.power)) && Number(enemy?.power) >= 1;
   // A monster met at a level above its tier (see encounterLevel) fights, wears gear and drops loot as that level's tier.
   const power = c.level ? tierOfLevel(c.level) : clampInt(enemy?.power ?? c.power, 1, MAX_POWER, 3);
@@ -1388,9 +1394,69 @@ const duel = (g: Game, s: Session, c: CombatState) => {
   return { heroGross, heroNet, foeGross, foeNet, hero: power(heroGross, heroHp * foeGross / Math.max(0.01, foeNet)), foe: power(foeGross, foeHp * heroGross / Math.max(0.01, heroNet)) };
 };
 const power = (perRound: number, hp: number) => Math.round(10 * Math.sqrt(Math.max(0, perRound) * Math.max(1, hp)));
-const heroPowerVs = (g: Game, s: Session, c: CombatState) => duel(g, s, c).hero;
-// The hero's own 전투력 (status bar, gear choice): against the ordinary foe of the hero's level.
-export const playerPower = (g: Game, s: Session) => { const lv = s.level || 1; return heroPowerVs(g, s, foeCombat({ npc: '', monster: true, level: lv }, tierOfLevel(lv), lv)); };
+// 전투력 on one ladder (user 2026-12-03: "투력은 고정된 값", 12,000 against 10,000 should mostly win; the hero's figure, measured
+// against foes of the hero's level, read twice the final boss's, measured against an ungeared hero, in a fight won 41%).
+// The ladder is the ordinary foe of each level (past Lv.100, the Lv.100 foe grown LADDER_GROWTH a level). A hero stands at the
+// rung it beats half the time. A foe stands on the rung the ladder hero (grown as play grows one, the shop's middle piece of
+// its top grade in each slot) nearest an even fight with it fares the same against. Both played out (fightSim), so the d20's limits count as in a
+// fight: one fixed opponent read nonsense once levels apart (2026-11-20, see duel). 전투력 = LADDER_BASE × LADDER_STEP^rung.
+const LADDER_TOP = 250, LADDER_GROWTH = 1.03, LADDER_RUNS = 200, LADDER_BASE = 100, LADDER_STEP = 1.05;
+// A foe grown k times in health and blows (its 수호 shield with its health).
+const scaleFoe = (c: CombatState, k: number): CombatState => ({ ...c, enemyHp: Math.round(c.enemyHp * k), enemyMaxHp: Math.round(c.enemyMaxHp * k), enemyDamage: Math.round(c.enemyDamage * k), enemyShield: Math.round((c.enemyShield || 0) * k) });
+const ladderFoe = (lv: number): CombatState => {
+  const l = Math.min(MAX_LEVEL, lv), c = foeCombat({ npc: '', monster: true, level: l }, tierOfLevel(l), l), k = Math.pow(LADDER_GROWTH, Math.max(0, lv - MAX_LEVEL));
+  return k === 1 ? c : scaleFoe(c, k);
+};
+// The final bosses (the roster's tier-10 bosses) are as strong as this game's Lv.100 ladder hero: it wins half the time (user
+// 2026-12-03: 플레이어 100과 반반). Measured per start: at one strength the same boss read 47% for the knight, 86% for 신입 모험가.
+// Fixed for a game, like every foe's numbers.
+const finaleCache = new Map<string, number>();
+export const finaleScale = (g: Game, c: CombatState) => {
+  const f = findFoe(defaultMapGenre(g), c.npc);
+  if (!c.boss || !f?.boss || f.power !== MAX_POWER) return 1;
+  const key = JSON.stringify([g.id, g.wizardStart, c.npc, c.level]), hit = finaleCache.get(key);
+  if (hit) return hit;
+  const hero = ladderHero(g, MAX_LEVEL), foe = { ...c, enemyHp: c.enemyMaxHp, openCut: 0 };
+  let lo = 0.5, hi = 8;
+  for (let i = 0; i < 12; i++) { const m = (lo + hi) / 2; if (fightSim(g, hero, scaleFoe(foe, m), 800).win > 0.5) lo = m; else hi = m; }
+  finaleCache.set(key, (lo + hi) / 2);
+  return (lo + hi) / 2;
+};
+export const ladderHero = (g: Game, lv: number): Session => {
+  const grown = growStats(g, { ...makeSession(g), level: lv }, lv - 1).session, fits = heroFits(g, grown), grade = shopTop(lv);
+  const worn = (['weapon', 'armor', 'accessory'] as const).flatMap(kind => { const rows = GEAR_TABLE.fantasy.filter(r => r[1] === kind && r[2] === grade && fits(r[0], kind)); return rows.length ? [rows[Math.floor(rows.length / 2)]] : []; });
+  const s = { ...grown, party: [], inventory: worn.map(r => r[0]), equipped: { ...(grown.equipped || {}), ...Object.fromEntries(worn.map(r => [r[1], r[0]])) }, itemInfo: { ...(grown.itemInfo || {}), ...Object.fromEntries(worn.map(r => [r[0], { grade: r[2], kind: r[1] }])) } };
+  return { ...s, hp: maxHpOf(g, s) };
+};
+// Where a decreasing f crosses 0 between whole numbers lo..hi, read between the two rungs it falls between.
+const crossing = (f: (n: number) => number, lo: number, hi: number) => {
+  let a = lo, b = hi, fa = f(lo), fb = f(hi);
+  if (fa <= 0) return lo; if (fb >= 0) return hi;
+  while (b - a > 1) { const m = Math.floor((a + b) / 2), fm = f(m); if (fm >= 0) { a = m; fa = fm; } else { b = m; fb = fm; } }
+  return a + fa / (fa - fb);
+};
+const rungCache = new Map<string, number>();
+const cachedRung = (key: string, rung: () => number) => { const hit = rungCache.get(key); if (hit !== undefined) return hit; if (rungCache.size > 500) rungCache.clear(); const r = rung(); rungCache.set(key, r); return r; };
+// Full health, potions left out (drinking one would lower 전투력), the party counted.
+const heroRung = (g: Game, s: Session) => {
+  const fit: Session = { ...s, hp: maxHpOf(g, s), mana: undefined, combat: undefined, mode: undefined, inventory: (s.inventory || []).filter(n => infoOf(n, s.itemInfo).kind !== 'item') };
+  const key = JSON.stringify(['hero', g.id, g.wizardStart, fit.level, fit.characterValues, fit.equipped, Object.values(fit.equipped || {}).map(n => n && fit.itemInfo?.[n]), fit.party, (fit.party || []).map(n => npcLevel(fit, n)), fit.hp]);
+  return cachedRung(key, () => crossing(lv => fightSim(g, fit, ladderFoe(lv), LADDER_RUNS).win - 0.5, 1, LADDER_TOP));
+};
+const foeRung = (g: Game, c: CombatState) => {
+  const foe: CombatState = { ...c, enemyHp: c.enemyMaxHp, openCut: 0, round: 0, result: undefined };
+  const key = JSON.stringify(['foe', g.id, g.wizardStart, foe.npc, foe.level, foe.boss, foe.enemyMaxHp, foe.enemyDc, foe.enemyAtk, foe.enemyDamage, foe.enemySkill, foe.enemyShield]);
+  return cachedRung(key, () => {
+    // The ladder hero closest to an even fight with it, then the rung that hero fares the same against: the hero's own rung read
+    // every foe weaker than the Lv.1 ladder hero as that hero (해골 병사 Lv.4 above a Lv.8 knight who won 99.5%).
+    const hero = ladderHero(g, Math.round(crossing(lv => 0.5 - fightSim(g, ladderHero(g, lv), foe, LADDER_RUNS).win, 1, MAX_LEVEL)));
+    const p = fightSim(g, hero, foe, LADDER_RUNS).win;
+    return crossing(lv => fightSim(g, hero, ladderFoe(lv), LADDER_RUNS).win - p, 1, LADDER_TOP);
+  });
+};
+const rungPower = (rung: number) => Math.round(LADDER_BASE * Math.pow(LADDER_STEP, rung));
+// The hero's own 전투력 (status bar, gear choice, the fight card).
+export const playerPower = (g: Game, s: Session) => rungPower(heroRung(g, s));
 // Gear the hero carries that raises their 전투력 over what each slot holds now, put on (auto-play). One piece at a time,
 // so the next pick is weighed against what was just worn.
 export const bestGear = (g: Game, s: Session): Session => {
@@ -1407,22 +1473,16 @@ export const bestGear = (g: Game, s: Session): Session => {
   const swaps = Object.entries(best.equipped || {}).filter(([k, v]) => v && v !== s.equipped?.[k as keyof typeof s.equipped]).map(([k, v]) => { const was = s.equipped?.[k as keyof typeof s.equipped]; return was ? `${was} → ${v}` : String(v); });
   return { ...best, hp: refitHp(g, s, best), log: [...best.log, `시스템: 장비 교체 — ${swaps.join(', ')}`] };
 };
-// A foe's own 전투력, the same whoever meets it (user 2026-12-01: 전투 수치는 고정): measured against the starting hero grown
-// to the foe's level, not against this hero's gear (고룡 read 8.7k and 6.7k for two of the 6th tester's outfits). Who is
-// stronger in this fight is the win rate's to say.
-export const foePower = (g: Game, c: CombatState) => {
-  const lv = c.level || 1, hero = growStats(g, { ...makeSession(g), level: lv }, lv - 1).session;
-  return duel(g, { ...hero, hp: maxHpOf(g, hero), party: [] }, c).foe;
-};
+// A foe's own 전투력, the same whoever meets it (user 2026-12-01: 전투 수치는 고정), on the hero's ladder (heroRung).
+export const foePower = (g: Game, c: CombatState) => rungPower(foeRung(g, c));
 // 1,000 and up reads in thousands-units: 1.2k, 34k, 5.6M.
 export const formatPower = (n: number) => { const u = ['', 'k', 'M', 'B']; let i = 0; while (n >= 1000 && i < u.length - 1) { n /= 1000; i++; } return i ? `${n >= 100 ? Math.floor(n) : Math.floor(n * 10) / 10}${u[i]}` : String(Math.round(n)); };
 // The foe as the fight would start it (startCombat), for its 전투력 before the player decides.
-export const foeCombat = (t: { npc: string; monster: boolean; level?: number }, power: number, level: number, boss = false) =>
-  startCombat({ npc: t.npc, monster: t.monster, boss, level, power, enemyHp: 1, enemyMaxHp: 1, enemyDc: 10, enemyDamage: 1, round: 0 } as CombatState, { power });
+export const foeCombat = (t: { npc: string; monster: boolean; level?: number }, power: number, level: number, boss = false, g?: Game) =>
+  startCombat({ npc: t.npc, monster: t.monster, boss, level, power, enemyHp: 1, enemyMaxHp: 1, enemyDc: 10, enemyDamage: 1, round: 0 } as CombatState, { power }, g);
 // How the fight leans: rounds the foe needs to fell the player over rounds the player needs (>1 favors the player).
 // The 전투력 shown before a fight is the status bar's (user 2026-11-23: one number for "나", 267 on the bar was 237 on the
-// card). The foe's is measured in the fight played out (fightSim) and scaled by the same factor, so which side is stronger
-// still matches the odds (the plain formula read 나 178 < 적 185 at 99%).
+// card); both sides stand on one ladder (heroRung), so the stronger one mostly wins.
 export const fightOdds = (g: Game, s: Session, c: CombatState) => {
   const both = duel(g, s, c);
   const ratio = (s.hp / Math.max(0.01, both.foeNet)) / (c.enemyMaxHp / Math.max(0.01, both.heroNet));

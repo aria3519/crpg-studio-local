@@ -3,7 +3,7 @@
 // point a level into the stat they fight with), the level bonus below, and gear of the matching grade. Simulated
 // (mirror of autoBattleStep): a player wins about 85% against an ordinary foe of their own level, ~45% at 5 levels
 // above, ~98% at 5 below; a boss of their level is a coin flip, and the demon king at Lv.100 likewise.
-import { BONUS, gradeForTier } from './items';
+import { BONUS, gradeForTier, type Grade } from './items';
 import { BUILD_SHAPE, type FoeBuild } from './foe-traits';
 
 export type PowerTier = { hp: number; dc: number; atk: number; damage: number; label: string };
@@ -14,6 +14,8 @@ export const MAX_LEVEL = 100;
 export const TIER_LEVELS: Record<number, number> = { 1: 1, 2: 2, 3: 4, 4: 10, 5: 20, 6: 33, 7: 48, 8: 65, 9: 82, 10: 100 };
 export const levelForTier = (tier: number) => TIER_LEVELS[Math.max(1, Math.min(MAX_POWER, Math.round(tier)))];
 export const tierOfLevel = (level: number) => { let t = 1; while (t < MAX_POWER && TIER_LEVELS[t + 1] <= level) t++; return t; };
+// The shop's top grade at a level: one above what foes of that level carry (shop.ts; the 전투력 ladder's gear in core.ts).
+export const shopTop = (level: number) => Math.min(5, gradeForTier(tierOfLevel(Math.max(1, level))) + 1) as Grade;
 // A roaming foe grows with the player: it starts at its tier's level and can be met up to two tiers higher
 // (wolves Lv.2-10, a troll Lv.20-48, a wyvern Lv.48-82). Bosses keep their tier's level.
 export const foeLevelRange = (tier: number, boss = false): [number, number] => [levelForTier(tier), boss ? levelForTier(tier) : levelForTier(Math.min(MAX_POWER, Math.round(tier) + 2))];

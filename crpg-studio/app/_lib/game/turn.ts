@@ -220,7 +220,7 @@ export function applyReply(game: Game, current: Session, data: any, message: str
     const sought = !!talkTo && !!doing && (current.choiceTalk?.[doing] === talkTo || doing.includes(talkTo));
     // Whatever an NPC's strength turns out to be the first time, it stays that way for every later fight.
     const knownFoe = current.combat ? current.npcCombat?.[current.combat.npc] : undefined;
-    const combat = current.mode === 'combat' && current.combat ? (current.combat.round === 0 ? startCombat(current.combat, knownFoe || data.enemy) : { ...current.combat, itemUse: undefined }) : current.combat;
+    const combat = current.mode === 'combat' && current.combat ? (current.combat.round === 0 ? startCombat(current.combat, knownFoe || data.enemy, game) : { ...current.combat, itemUse: undefined }) : current.combat;
     const npcCombat = current.mode === 'combat' && current.combat?.round === 0 && combat && !knownFoe ? { ...(current.npcCombat || {}), [combat.npc]: { hp: combat.enemyMaxHp, dc: combat.enemyDc, damage: combat.enemyDamage, power: combat.power } } : current.npcCombat;
     // No stand-in choices: a scene that ends without any gets them drawn by the play screen (drawChoicesIfStuck).
     const nextActions = settle ? current.suggestedActions || [] : current.mode === 'combat' ? [] : current.mode === 'talk' ? suggestedActions.slice(0, 3) : suggestedActions;

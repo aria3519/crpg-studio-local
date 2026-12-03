@@ -3,12 +3,12 @@
 // Prices follow what saves actually hold (Lv.12 ≈ 200–400 골드, Lv.38 ≈ 1,400, Lv.66 ≈ 6,400): the top grade on sale is
 // about one piece's worth of a hero's purse at that level.
 import { GEAR_TABLE, type GearRow } from './gear-table';
-import { gradeForTier, GRADE_LABELS, type Grade, type ItemInfo } from './items';
+import { GRADE_LABELS, type Grade, type ItemInfo } from './items';
 import { startGold, wearNew, type Game, type Session } from './game/core';
-import { tierOfLevel } from './progression';
+import { shopTop } from './progression';
+export { shopTop };
 
 export const SHOP_PRICE = [40, 120, 350, 1200, 5000, 12000];
-export const shopTop = (level: number) => Math.min(5, gradeForTier(tierOfLevel(Math.max(1, level))) + 1) as Grade;
 export const unlockLevel = (grade: number) => { for (let l = 1; l <= 100; l++) if (shopTop(l) >= grade) return l; return 100; };
 // Within a grade a stronger piece costs more (±15%), so the shelf isn't one price.
 const score = (r: GearRow) => r[3] * 3 + r[4] + r[5] * 3 + r[6] / 4;
