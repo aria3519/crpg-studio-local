@@ -200,8 +200,8 @@ export function applyReply(game: Game, current: Session, data: any, message: str
     // Who was dealt with is cleared by the game's own moves (moveTo, walkInTown), never by a heading.
     const handledBefore = current.handledNpcs || [];
     const talkTo = !current.mode && typeof data.talkTo === 'string' ? data.talkTo : '';
-    // The talk's own partner steps off when the talk ends (user 2026-12-03: 핍 stayed after it); the next scene calls them back.
-    const stageNpcs = current.mode ? onStage.filter(n => !(talkOver && n === current.talkNpc)) : talkTo ? [...new Set([talkTo, ...sceneNpcs])].slice(0, 3) : [...new Set([...sceneNpcs.filter(n => !(current.party || []).includes(n) && !isFoeName(defaultMapGenre(game), n))])].slice(0, 3);
+    // A talk keeps its partner on stage to its last line; they step off when the talk window closes (page endTalk, user 2026-12-03).
+    const stageNpcs = current.mode ? onStage : talkTo ? [...new Set([talkTo, ...sceneNpcs])].slice(0, 3) : [...new Set([...sceneNpcs.filter(n => !(current.party || []).includes(n) && !isFoeName(defaultMapGenre(game), n))])].slice(0, 3);
     // A test action may also teleport within the current map.
     const debugPin = debug && typeof data.moveToPinId === 'string' ? (game.maps || []).find(m => m.id === current.mapId)?.pins.find(p => p.id === data.moveToPinId && p.id !== current.pinId && p.kind !== 'event' && p.kind !== 'exit') : undefined;
     const handledNpcs = talkTo ? handledBefore.filter(n => n !== talkTo) : handledBefore;
