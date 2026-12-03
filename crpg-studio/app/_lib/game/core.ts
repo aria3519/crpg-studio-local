@@ -833,8 +833,8 @@ export const storyPointsOf = (g: Game, quests: string[]) => {
 export const storyProgress = (g: Game, s: Session) => {
   if (!finalBoss(g)) return undefined;
   const total = STORY_TOTAL;
-  // The final boss down is the end of the story: 100%.
-  const done = s.goalCompleted || s.bossDown ? total : Math.min(total, s.storyPoints || 0);
+  // The ending shows the story as it stood before the final boss (user 2026-12-03: 80% jumped to 100%, and the level with it).
+  const done = Math.min(total, s.storyPoints || 0);
   return { done, total, percent: Math.round(done / total * 100) };
 };
 // After a turn: the points for the goals finished, and the finale (the final boss) opened as the

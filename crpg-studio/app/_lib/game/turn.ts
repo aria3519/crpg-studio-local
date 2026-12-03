@@ -251,7 +251,8 @@ export function applyReply(game: Game, current: Session, data: any, message: str
     // A finished goal brings the hero at least to the level the story's new progress calls for (storyLevel).
     const story = questLog.done.length ? storyProgress(game, { ...current, storyPoints: (current.storyPoints || 0) + storyPointsOf(game, questLog.done) }) : undefined;
     const catchUp = story ? xpToReach(lv, current.xp || 0, storyLevelAt(story.done / story.total)) : 0;
-    const earned = deedXp(deed, lv) + Math.max(questSum('xp'), catchUp);
+    // The ending turn grows the hero no further: the ending shows the hero as the final boss found them (user 2026-12-03).
+    const earned = current.bossDown ? 0 : deedXp(deed, lv) + Math.max(questSum('xp'), catchUp);
     // Who comes along is the writer's [함께] (G10): a companion for good, or for the job followed now with "| 이번 일" (user 2026-12-01). Only the party's size is the game's.
     const comers = (Array.isArray(data.comesAlong) ? data.comesAlong : []).filter((c: { name?: unknown }) => typeof c?.name === 'string' && knownNpcs.includes(c.name)) as { name: string; stays: boolean }[];
     const joined = comers.reduce((s: Session, c) => (s.party || []).includes(c.name) || (s.party || []).length >= PARTY_LIMIT ? s : c.stays

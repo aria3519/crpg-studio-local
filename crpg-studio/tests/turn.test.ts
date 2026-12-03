@@ -240,7 +240,8 @@ test('the boss story line opens the final boss; other goals fill the bar', () =>
   assert.ok(!storyFoes(g, { ...there, storyPoints: total, log: s.log }).now.includes(finalBoss(g)!), '100% by side goals opened the boss');
   const r = run({ ...t0, session: { ...late, bossDown: true } });
   assert.equal(r.session.goalCompleted, true);
-  assert.equal(storyProgress(g, r.session)!.percent, 100, "the final boss down fills the bar");
+  assert.equal(storyProgress(g, r.session)!.percent, storyProgress(g, late)!.percent, 'the ending keeps the bar where the final boss found it');
+  assert.equal(r.session.level, late.level, 'the ending keeps the level where the final boss found it');
   const boss = foesOf(defaultMapGenre(g)).find(x => x.name === finalBoss(g))!;
   assert.equal(foeLevel(g, late, boss), levelForTier(boss.power), "the final boss keeps its own level");
   const r2 = run({ ...t0, session: late, data: { ...t0.data, finalGoalCompleted: true } });

@@ -1629,7 +1629,8 @@ export default function Home() {
       return;
     }
     // A win closes no goal by itself: the scene written from the battle result marks the beat and closes the goal ([단계 완료], [끝남]).
-    const fightXp = c.result === 'win' ? battleXp(c.level ?? levelForTier(c.power || 3), ended.level || 1) : 0;
+    // The final boss pays none: the ending shows the hero as it found them (user 2026-12-03).
+    const fightXp = c.result === 'win' && c.npc !== finalBoss(game) ? battleXp(c.level ?? levelForTier(c.power || 3), ended.level || 1) : 0;
     const won = c.result === 'win' ? withXp(game, ended, fightXp, `${c.npc} 격파`) : { session: ended, levelsGained: 0 };
     if (won.levelsGained) setLevelBurst({ level: won.session.level || 1, key: Date.now() });
     // A bout won takes nothing from the one who lost it.
