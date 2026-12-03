@@ -1770,3 +1770,6 @@ details[open]>summary .storyPreview{display:none}
 @keyframes endingPan{from{transform:scale(1.08) translateX(-2%)}to{transform:scale(1.08) translateX(2%)}}
 @media (max-width:380px){.endingTitle{font-size:36px}}
 @media (prefers-reduced-motion:reduce){.endingGate,.endingCard,.endingTitle,.endingPortrait,.endingArt img{animation:none}.endingSparks{display:none}}
+/* Waiting for the server (page lost): the icon turns slowly. */
+.spinSlow{animation:spinSlow 1.6s linear infinite}
+@keyframes spinSlow{to{transform:rotate(-360deg)}}

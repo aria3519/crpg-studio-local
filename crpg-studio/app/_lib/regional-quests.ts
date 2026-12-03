@@ -74,7 +74,7 @@ export const REGION_QUESTS: RegionQuest[] = [
     steps: [{ q: '북문 밖 굶주린 늑대 무리 쫓아내기', beats: [
         { do: 'defeat', foe: '굶주린 늑대 무리', at: ['그림우드'], then: '개척지 울타리 밖을 맴돌던 늑대 무리를 쫓아내자 밤마다 가까워지던 울음소리가 멎는다' },
       ] }] },
-  { id: 'lv-board-goblins', genre: 'fantasy', kind: 'board', region: ['레븐홀트'], title: '고블린 둥지', giver: '레지나 발트',
+  { id: 'lv-board-goblins', genre: 'fantasy', kind: 'board', region: ['레븐홀트', '변경백가 영지'], title: '고블린 둥지', giver: '레지나 발트',
     hook: '의뢰: 숲 가장자리 고블린 둥지 소탕. 변경백가 부담, 보수 넉넉.',
     steps: [{ q: '그림우드 가장자리의 고블린 약탈대 소탕하기', beats: [
         { do: 'defeat', foe: '고블린 약탈대', at: ['그림우드'], then: '숲 가장자리 바위굴의 고블린 약탈대를 소탕하자, 굴 안쪽 벽에 숲 심장부 쪽에서 무언가에 쫓겨 온 듯한 긁힌 자국과 버려진 짐 꾸러미가 남아 있다' },
@@ -137,7 +137,7 @@ export const REGION_QUESTS: RegionQuest[] = [
     steps: [{ q: '성묘객을 덮치는 묘지 입구 구울 퇴치하기', beats: [
         { do: 'defeat', foe: '구울', at: ['옛 왕조 지하 묘지'], then: '묘지 입구 계단에서 성묘객을 해치던 구울이 쓰러지고, 사람들이 다시 묘지를 오갈 수 있게 된다' },
       ] }] },
-  { id: 'as-board-thugs', genre: 'fantasy', kind: 'board', region: ['아스테라'], title: '대시장 뒷골목 정리', giver: '카시아',
+  { id: 'as-board-thugs', genre: 'fantasy', kind: 'board', region: ['아스테라', '진흙 골목'], title: '대시장 뒷골목 정리', giver: '카시아',
     hook: '의뢰: 대시장 뒷골목에서 상인들을 뜯는 패거리 정리. 의뢰인 이름은 묻지 말 것.',
     steps: [{ q: '왕도 대시장 뒷골목 불량배 소탕하기', beats: [
         { do: 'defeat', foe: '뒷골목 불량배', at: ['왕도 대시장'], then: '자릿세를 걷던 몽둥이 패거리가 흩어지고, 덧문을 내렸던 노점들이 다시 문을 연다' },
@@ -185,7 +185,7 @@ export const REGION_QUESTS: RegionQuest[] = [
         { do: 'defeat', foe: '바다뱀', at: ['가라앉은 등대'], then: '바다뱀이 쓰러지고, 석관은 파도의 성소에 맡겨진다' },
       ] },
     ] },
-  { id: 'sa-pip-sister', genre: 'fantasy', kind: 'story', region: ['사레타', '소금 골목', '산호 동굴'], title: '핍의 동생', giver: '핍', minRank: 1,
+  { id: 'sa-pip-sister', genre: 'fantasy', kind: 'story', region: ['사레타', '소금 골목', '산호 동굴', '진흙 골목'], title: '핍의 동생', giver: '핍', minRank: 1,
     hook: '소매치기 핍이 사교 표식이 찍힌 쪽지를 움켜쥔 채, 동생 몸값을 당장 가져오라는 협박을 받았다며 도움을 청한다.',
     steps: [
       { q: '산호 동굴 해안의 사교 은신처 무너뜨리기', beats: [
@@ -199,7 +199,7 @@ export const REGION_QUESTS: RegionQuest[] = [
     steps: [{ q: '산호 동굴 해안의 머맨 약탈자 쫓아내기', beats: [
         { do: 'defeat', foe: '머맨 약탈자', at: ['산호 동굴 해안'], then: '밀물 때마다 올라오던 머맨 약탈자들을 쫓아내자 뒤집혀 있던 어선들이 다시 해안에 닿는다' },
       ] }] },
-  { id: 'sa-board-thugs', genre: 'fantasy', kind: 'board', region: ['사레타'], title: '소금 골목 정리', giver: '카시아',
+  { id: 'sa-board-thugs', genre: 'fantasy', kind: 'board', region: ['사레타'], title: '소금 골목 정리', giver: '우르술라',
     hook: '의뢰: 소금 골목에서 부두 노동자들 품삯을 뜯는 패거리 정리.',
     steps: [{ q: '품삯 날 소금 골목 어귀를 막는 몽둥이 패거리 쫓아내기', beats: [
         { do: 'defeat', foe: '뒷골목 불량배', at: ['소금 골목'], then: '골목 어귀를 막던 몽둥이 패거리가 흩어지고, 길바닥에 그들이 뜯어 간 품삯 주머니들이 떨어져 있다' },
@@ -209,15 +209,15 @@ export const REGION_QUESTS: RegionQuest[] = [
     steps: [{ q: '사레타 앞 항로를 막은 바다뱀 사냥하기', beats: [
         { do: 'defeat', foe: '바다뱀', at: ['가라앉은 등대', '7번 부두'], then: '항로를 휘감던 바다뱀이 쓰러지고 배들이 다시 사레타 앞 항로를 오간다' },
       ] }] },
-  { id: 'sa-board-bounty', genre: 'fantasy', kind: 'board', region: ['사레타'], title: '현상금 사냥', giver: '카시아', minRank: 2,
+  { id: 'sa-board-bounty', genre: 'fantasy', kind: 'board', region: ['사레타'], title: '현상금 사냥', giver: '우르술라', minRank: 2,
     hook: '현상 수배: 항구에 숨어든 청부 암살자. 산 채로 데려오면 두 배.',
     steps: [{ q: '사레타에 숨어든 청부 암살자 잡기', beats: [
-        { do: 'search', at: ['갈매기 둥지 여관'], then: '카시아가 짚어 준 갈매기 둥지 여관 다락방에서, 사흘째 내려오지 않던 청부 암살자가 창문으로 달아나려 한다' },
+        { do: 'search', at: ['갈매기 둥지 여관'], then: '우르술라가 짚어 준 갈매기 둥지 여관 다락방에서, 사흘째 내려오지 않던 청부 암살자가 창문으로 달아나려 한다' },
         { do: 'defeat', foe: '청부 암살자', at: ['갈매기 둥지 여관', '사레타'], then: '붙잡힌 암살자는 누명이라고 주장하지만, 품에서 청부 계약서가 나온다' },
       ] }] },
 
   // ── 정통 판타지 · 세계 지도 ──
-  { id: 'w-silverleaf', genre: 'fantasy', kind: 'story', region: ['은엽 숲', '은엽'], title: '시드는 정령나무', giver: '실바엘', minRank: 1,
+  { id: 'w-silverleaf', genre: 'fantasy', kind: 'story', region: ['은엽 숲', '은엽', '그림우드'], title: '시드는 정령나무', giver: '실바엘', minRank: 1,
     hook: '숲 경계에서 실바엘이 화살을 겨눈 채, 숲의 정령나무가 시들고 있으니 인간의 손을 한 번만 빌리겠다고 한다.',
     steps: [
       { q: '정령나무가 시드는 원인 찾기', beats: [
@@ -241,7 +241,7 @@ export const REGION_QUESTS: RegionQuest[] = [
         { do: 'talk', npc: '그리마 철망치', at: ['철망치 씨족 본거지', '대장간'], then: '망치를 받아 든 그리마가 밤새 모루를 두드려, 씨족 룬이 새겨진 장검 한 자루를 당신 손에 쥐여 준다' },
       ] },
     ] },
-  { id: 'w-shadow-woods', genre: 'fantasy', kind: 'story', region: ['그림자 숲'], title: '그림자 숲의 금고털이', giver: '카시아', minRank: 2,
+  { id: 'w-shadow-woods', genre: 'fantasy', kind: 'story', region: ['그림자 숲', '진흙 골목'], title: '그림자 숲의 금고털이', giver: '카시아', minRank: 2,
     hook: '카시아가 조직의 금고를 털어 그림자 숲 거점으로 숨어든 청부 암살자를 잡아 달라고 은밀히 의뢰한다.',
     steps: [
       { q: '매복한 청부 암살자를 처치하고 금고 되찾기', beats: [
@@ -250,7 +250,7 @@ export const REGION_QUESTS: RegionQuest[] = [
         { do: 'talk', npc: '카시아', at: ['그림자 숲의 거점', '밑동네', '밑동네'], then: '금고를 받아 든 카시아가 그림자 손의 손님으로 당신을 대접한다' },
       ] },
     ] },
-  { id: 'w-abyss-sanctum', genre: 'fantasy', kind: 'story', region: ['심연의 사도 성역', '성역', '태양교단 총본산'], title: '심연의 성역', giver: '세라핀', minAct: 2, after: 'lv-sleepless-forest',
+  { id: 'w-abyss-sanctum', genre: 'fantasy', kind: 'story', region: ['심연의 사도 성역', '성역', '태양교단 총본산', '태양 대신전'], title: '심연의 성역', giver: '세라핀', minAct: 2, after: 'lv-sleepless-forest',
     hook: '세라핀이 숲에서 달아난 말라키아가 북쪽 심연의 사도 성역으로 숨어들었다는 첩보를 들고 찾아온다.',
     steps: [
       { q: '심연의 사도 성역에 잠입하기', beats: [

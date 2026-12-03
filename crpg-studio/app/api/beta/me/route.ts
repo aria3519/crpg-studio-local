@@ -11,6 +11,8 @@ export async function GET(request: Request) {
     public: pub, pid, signedIn: !!acct, name: acct?.memo?.replace(/^\w+: /, '') || '',
     turnsLeft: acct ? Math.max(0, acct.limit - turnsUsed(acct.pid)) : 0, turnsTotal: acct?.limit || 0,
     full: !acct && listAccounts().length >= MAX_ACCOUNTS,
+    // The build this server runs: a tab opened before a deploy keeps its old screen code until reloaded (page asks to reload).
+    build: process.env.BUILD_LABEL || '',
   }, { headers: { 'Cache-Control': 'no-store' } });
   // Signed in from a browser whose player id differs (cookies cleared, another device): saves follow the account.
   if (acct && acct.pid !== visitorOf(request).pid) res.cookies.set('crpg-pid', acct.pid, { maxAge: 60 * 60 * 24 * 365, httpOnly: true, sameSite: 'lax', path: '/' });

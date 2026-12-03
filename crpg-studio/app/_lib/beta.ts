@@ -71,7 +71,13 @@ const freeLeft = new Map<string, number>();
 // call ('fill') for its scene. The same action sent again right after its counted turn (a reload mid-scene, an error) is free
 // once.
 const fillCredit = new Set<string>();
-const lastTurn = new Map<string, { action: string; retried: boolean }>();
+// The last counted action per player is kept on disk: when the server stops between a turn's writing and its bookkeeping
+// (a deploy), the page sends that action again once the server is back, and it must still be the free resend (user 2026-12-03:
+// a turn the server didn't finish is not spent).
+const lastFile = () => path.join(BETA_DIR, 'last-turn.json');
+let lastTurns: Record<string, { action: string; retried: boolean }> | undefined;
+const loadLast = () => { if (!lastTurns) try { lastTurns = JSON.parse(readFileSync(lastFile(), 'utf8')) as Record<string, { action: string; retried: boolean }>; } catch { lastTurns = {}; } return lastTurns; };
+const saveLast = () => { mkdirSync(BETA_DIR, { recursive: true }); writeWhole(lastFile(), JSON.stringify(loadLast())); };
 // Why a turn can't be played (the reply to send), or undefined when it can; counted when `count` (and not a free follow-up).
 export function turnBlock(req: Request, count = true, followUp = false, stage: 'write' | 'fill' | '' = '', action = '') {
   if (!isPublic(req)) return undefined;
@@ -80,13 +86,13 @@ export function turnBlock(req: Request, count = true, followUp = false, stage: '
   const turns = loadTurns(), pid = acct.pid, n = turns[pid] || 0;
   if (n >= acct.limit) return TURNS_REPLY;
   if (stage === 'fill' && fillCredit.delete(pid)) return undefined;
-  const last = lastTurn.get(pid), retry = count && stage === 'write' && !followUp && !!action && last?.action === action && !last.retried;
-  if (retry) { last!.retried = true; fillCredit.add(pid); return undefined; }
+  const last = loadLast()[pid], retry = count && stage === 'write' && !followUp && !!action && last?.action === action && !last.retried;
+  if (retry) { last!.retried = true; saveLast(); fillCredit.add(pid); return undefined; }
   if (stage === 'write') fillCredit.add(pid);
   const free = count && followUp && (freeLeft.get(pid) || 0) > 0;
   if (free) freeLeft.set(pid, freeLeft.get(pid)! - 1);
   else if (count) {
-    if (!followUp) { freeLeft.set(pid, FREE_CALLS); lastTurn.set(pid, { action, retried: false }); }
+    if (!followUp) { freeLeft.set(pid, FREE_CALLS); loadLast()[pid] = { action, retried: false }; saveLast(); }
     turns[pid] = n + 1;
     mkdirSync(BETA_DIR, { recursive: true }); writeWhole(turnsFile(), JSON.stringify(turns));
   }

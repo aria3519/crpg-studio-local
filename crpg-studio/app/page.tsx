@@ -256,6 +256,9 @@ const personFight = (c: CombatState, s: Session): CombatState => {
 // open it at round 0 (its opening line, the auto battle).
 const readied = (c: CombatState, enemy: Parameters<typeof startCombat>[1], g?: Game): CombatState => ({ ...startCombat(c, enemy, g), round: 0 });
 // The game's own yes/no window in place of the browser's window.confirm (user 2026-12-03: it looked out of place).
+// A response that means the server itself wasn't reached: Cloudflare's tunnel errors (502~504, 52x/530 when this PC's server is down).
+const unreachable = (status: number) => status === 502 || status === 503 || status === 504 || (status >= 520 && status <= 530);
+const OFFLINE = () => Object.assign(new Error('서버에 연결할 수 없습니다.'), { offline: true });
 type Ask = { icon: React.ReactNode; title: string; text?: string; items?: string[]; ok: string; tone: 'good' | 'danger'; done: (yes: boolean) => void };
 function ConfirmBox({ ask, onAnswer }: { ask: Ask; onAnswer: (yes: boolean) => void }) {
   useEffect(() => { const key = (e: KeyboardEvent) => { if (e.key === 'Escape') onAnswer(false); }; window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key); }, [onAnswer]);
@@ -746,9 +749,18 @@ export default function Home() {
     return () => { window.removeEventListener('error', onError); window.removeEventListener('unhandledrejection', onReject); };
   }, [publicBeta]);
   // Public beta: the turn count left is the server's; asked again whenever the log grows (a turn may have been spent).
+  // A server on another build means this tab still runs the screen code from before a deploy (a tester played 12-01 on a
+  // tab opened 11-27 and saw lines the new code no longer writes): it asks to reload, again after each turn until it is.
+  const askingReload = useRef(false);
   useEffect(() => {
     if (!publicBeta || busy) return;
-    void fetch('/api/beta/me?check', { cache: 'no-store' }).then(r => r.json()).then(me => { setBetaTurns({ left: me.turnsLeft, total: me.turnsTotal, full: me.full, signedIn: me.signedIn }); if (me.turnsLeft === 0) setTurnsOutClosed(false); }).catch(() => {});
+    void fetch('/api/beta/me?check', { cache: 'no-store' }).then(r => r.json()).then(async me => {
+      setBetaTurns({ left: me.turnsLeft, total: me.turnsTotal, full: me.full, signedIn: me.signedIn }); if (me.turnsLeft === 0) setTurnsOutClosed(false);
+      if (!me.build || me.build === process.env.BUILD_LABEL || askingReload.current) return;
+      askingReload.current = true;
+      if (await confirmBox({ icon: <RotateCcw size={30}/>, title: '새 버전이 나왔습니다', text: '새로고침하면 새 버전으로 이어서 플레이합니다. 지금까지의 진행은 저장되어 있습니다.', ok: '새로고침', tone: 'good' })) location.reload();
+      askingReload.current = false;
+    }).catch(() => {});
   }, [publicBeta, busy, session.log.length]);
   // Play sessions are saved separately from the manual project save, as before.
   useEffect(() => {
@@ -1145,6 +1157,13 @@ export default function Home() {
   useEffect(() => { if (session.gameId && session.gameId === game.id && !session.storyPlan) void directStory(session, true); }, [session.gameId, !!session.storyPlan]); // eslint-disable-line react-hooks/exhaustive-deps
   // A GM reply is built from the session as it was when the request left. NPC memories, the story summary and the
   // director's notes are saved in the background meanwhile, so keep the newer ones instead of overwriting them with the snapshot.
+  // Waiting for the server to come back: the action that couldn't reach it is sent again then (requestGM).
+  const [lost, setLost] = useState<{ retry: () => Promise<void> } | null>(null);
+  useEffect(() => {
+    if (!lost) return;
+    const id = setInterval(() => { void fetch('/api/beta/me?check', { cache: 'no-store' }).then(r => { if (r.ok && !unreachable(r.status)) { clearInterval(id); setLost(null); void lost.retry(); } }).catch(() => {}); }, 5000);
+    return () => clearInterval(id);
+  }, [lost]);
   // The notes that went out with the request have been used, so their fixes are dropped.
   const keepMemories = (fresh: Session) => (cur: Session): Session => cur.gameId !== fresh.gameId ? fresh : cur.runId !== fresh.runId ? cur : {
     ...fresh, npcNotes: { ...(fresh.npcNotes || {}), ...(cur.npcNotes || {}) }, npcCards: { ...(fresh.npcCards || {}), ...(cur.npcCards || {}) }, placeSeeds: cur.placeSeedsV === PLACE_SEEDS_V ? { ...(fresh.placeSeeds || {}), ...(cur.placeSeeds || {}) } : fresh.placeSeeds, placeArrive: cur.placeSeedsV === PLACE_SEEDS_V ? { ...(fresh.placeArrive || {}), ...(cur.placeArrive || {}) } : fresh.placeArrive, placeSeedsV: cur.placeSeedsV ?? fresh.placeSeedsV,
@@ -1242,9 +1261,10 @@ export default function Home() {
       // The writer judges every scene and talk reply: when it fails it is asked once more, never replaced by the bookkeeper.
       const fightStart = next.mode === 'combat' && next.combat?.round === 0 && !next.combat?.itemUse;
       if ((!next.mode || fightStart || (talking && !reroll)) && !debug) {
-        let got = false, refused = '';
+        let got = false, refused = '', cut = false;
         for (let tries = 0; tries < 2 && !got; tries++) try {
           const w = await fetch('/api/gm', { ...gmRequest, body: JSON.stringify({ ...JSON.parse(gmRequest.body), phase: 'write' }) });
+          cut = unreachable(w.status); if (cut) continue;
           // Turned away by the server (turns used up, signed out, the beta's day full): its reason is shown, not a writer failure.
           if (w.status === 401 || w.status === 429) { refused = String((await w.json().catch(() => ({}))).error || ''); break; }
           if (w.ok && w.body && (w.headers.get('Content-Type') || '').startsWith('text/plain')) {
@@ -1256,10 +1276,12 @@ export default function Home() {
             if (!talking && tries === 0 && blankQuote(written.split(/(?:^|\n)\s*-{3,}/)[0])) continue;
             if (written.split(/(?:^|\n)\s*-{3,}/)[0].trim().length > (talking ? 1 : 40) || reroll || (!talking && /\[(판정|대화)\s*[:：]/.test(written)) || /^\s*\[(안\s*됨|이동|전투)\s*[:：]/m.test(written)) { gmRequest = { ...gmRequest, body: JSON.stringify({ ...JSON.parse(gmRequest.body), sceneText: written }) }; got = true; }
           }
-        } catch (e) { console.warn('장면 쓰기 실패', e); }
+        } catch (e) { console.warn('장면 쓰기 실패', e); cut = true; }
+        if (!got && !refused && cut) throw OFFLINE();
         if (!got) throw refused ? Object.assign(new Error(refused), { fromServer: true }) : new Error('장면 AI가 글을 쓰지 못했습니다. 다시 시도해 주세요.');
       }
-      const res = await fetch('/api/gm', gmRequest);
+      const res = await fetch('/api/gm', gmRequest).catch(() => { throw OFFLINE(); });
+      if (unreachable(res.status)) throw OFFLINE();
       let data = await res.json();
       // fromServer: the route already logged it (or it is a usage limit), so the page doesn't report it again.
       if (!res.ok) throw Object.assign(new Error(data.error || 'AI 요청 실패'), { fromServer: true });
@@ -1340,6 +1362,9 @@ export default function Home() {
       if (next.mode === 'talk' && out.session.talkEnded && after.length) { setSession(keepMemories({ ...out.session, talkChoices: after })); return; }
       if (!reroll) await drawChoicesIfStuck(out.session, message);
     } catch (err) {
+      // The server didn't answer (a deploy, the tunnel down): nothing of this action is applied; play waits and sends it
+      // again once the server is back (12-01: a tester's paid answer failed as "the writer failed" while the server was down).
+      if ((err as { offline?: boolean })?.offline) { setLost({ retry: () => requestGM(message, next, event, movementAllowed, diceResult, debug, reroll, interfere) }); return; }
       if (publicBeta && !(err as { fromServer?: boolean })?.fromServer) reportBug('turn', err);
       setSession(s => ({ ...s, log: [...s.log, `시스템: ${err instanceof Error ? err.message : 'AI 연결 실패'}`] }));
     } finally { setBusy(false); }
@@ -1983,6 +2008,7 @@ export default function Home() {
     {(clearPreview || view === 'play' && session.goalCompleted && !busy) && !clearClosed && <GameClear game={game.name || ''} boss={finalBoss(game) || ''} level={session.level || 1} acts={playerActs(session)} gold={session.characterGold ?? 0} onFeedback={publicBeta ? () => { setClearClosed(true); setFeedbackOpen(true); } : undefined} onClose={() => { setClearClosed(true); const items = groupLog(session.log), at = items.map(it => it.kind === 'entry' && /^GM:/.test(it.entry)).lastIndexOf(true); if (at >= 0) { setFreshFrom(at); setReadDone(''); setVnPage(0); } }}/>}
     {view === 'play' && session.goalCompleted && clearClosed && !busy && vnPages.length === 0 && (() => { const last = groupLog(session.log).filter(it => it.kind === 'entry' && /^GM:/.test(it.entry)).at(-1); const epilogue = last && last.kind === 'entry' ? toPages(last.entry.replace(/^GM:\s*/, '')).at(-1)?.text : undefined; return <EndingScreen game={game} session={session} epilogue={epilogue} onNew={newGame} onLeave={() => { if (publicBeta) { setView('library'); return; } setView('edit'); setTab('prompt'); }} leaveLabel={publicBeta ? '게임 목록으로' : '스튜디오로 돌아가기'} onFeedback={publicBeta ? () => setFeedbackOpen(true) : undefined}/>; })()}
     {ask && <ConfirmBox ask={ask} onAnswer={yes => { setAsk(null); ask.done(yes); }}/>}
+    {lost && <div className="battleResultBackdrop" role="alertdialog" aria-modal="true" aria-labelledby="lost-title"><div className="battleResultModal lose"><span className="battleResultIcon"><RotateCcw size={28} className="spinSlow"/></span><h2 id="lost-title">서버와 연결이 끊겼습니다</h2><p>진행을 멈춰 두었습니다. 방금 행동은 아직 반영되지 않았고 턴도 쓰지 않았습니다.</p><p>서버가 돌아오면 자동으로 이어서 진행합니다.</p></div></div>}
     {feedbackOpen && <FeedbackDialog gameId={view === 'play' ? game.id : ''} snapshot={view === 'play' ? { level: session.level || 1, goal: currentGoalOf(session), log: session.log.slice(-15) } : undefined} onClose={() => setFeedbackOpen(false)} />}
 
     {view === 'edit' && !publicBeta && <main className="studioPage"><div className="studioHeading"><button className="backButton" onClick={() => setView('library')}><ArrowLeft size={18} /></button><div><h1>게임 제작</h1><p>변경사항은 저장 버튼을 눌러야 보관됩니다.</p></div><div className="studioActions"><span className="saved">{hasUnsavedChanges ? "저장되지 않은 변경사항" : saveStatus === "saved" ? "저장 완료" : "변경사항 없음"}</span><button className="btn primary" type="button" onClick={()=>void saveGames()} disabled={!ready || saving || !hasUnsavedChanges}><Check size={16} /> {saving ? "저장 중..." : "저장"}</button><button className="btn" onClick={() => exportGame(game)}><Download size={16} /> JSON 백업</button><button className="btn dark" onClick={() => start(game)}><Play size={16} /> 테스트 플레이</button></div></div><div className="studioTabs">{tabs.filter(t => t.id === 'prompt' || ((t.id === 'settings' || t.id === 'map') && game.promptDone) || (t.id === 'register' && game.settingsDone)).map(t => <button key={t.id} className={tab === t.id ? 'tabActive' : ''} onClick={() => setTab(t.id)}>{t.label}</button>)}</div><div className="studioColumns"><section className="editPanel"><div className="sectionHeading"><h2>{tabs[currentTab].label}</h2><p>{tab === 'prompt' ? '게임 유형부터 선택해 프롬프트를 완성하세요. 맵과 NPC 이미지는 자동으로 준비됩니다.' : tab === 'map' ? '맵에 장소·건물을 배치하고 각 위치의 이벤트를 설정하세요.' : tab === 'assets' ? '프롬프트의 NPC를 불러와 통일된 화풍으로 이미지를 만들거나 직접 업로드하세요.' : tab === 'settings' ? '게임 프로필과 게임 화면·캐릭터 정보를 구성하세요.' : '보드게임 유형, 플레이 방식, 예상 시간과 해시태그를 설정하세요.'}</p></div>{tab === 'prompt' && <div className="fields"><PromptBuilder game={game} update={update} busy={draftBusy} setBusy={setDraftBusy} error={draftError} setError={setDraftError} onMap={completePrompt}/><div className="tip">프롬프트는 AI GM에게 전달됩니다. 위치 이동은 맵 핀으로 처리하고 D20은 별도 코드로 처리되며, 프롬프트에 적은 모든 규칙이 자동 구현되는 것은 아닙니다.</div></div>}

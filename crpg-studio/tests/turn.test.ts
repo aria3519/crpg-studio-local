@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { applyReply, type TurnContext } from '../app/_lib/game/turn';
-import { registerFor, type Register, NPC_LOOKS, withRealm, withSettled, renamePlaces, metNames, foundHere, routeFor, bestGear, growStats, heroFits, relationOf, spendStat, growthFields, playerPower, fightOdds, foeCombat, gmGoal, storyStatus, preparedGoal, offerableJobs, currentGoalOf, guideOf, personalStories, joinTemp, playerActs, dismissTemps, maxHpOf, refitHp, storyFoes, writerFoes, storyProgress, withStory, finalBoss, finaleQuest, bossPlace, foeLevel, defaultMapGenre, npcWhereabouts, goalPath, mapRoute, reachablePins, asideClue, questWeight, applyQuests, questsOf, checkDc, impactOf, fightEdge, storyFights, sellJunk, junkOf, rollOutcome, type Game, type Session, chaptersOpen, promptUpToAct, regionQuestsOf, bossOpen, storyPointsOf, alikeQuest, gritOf, maxManaOf, autoBattleStep, finisherOf, defeatCost, passedBy, joinNeed, withXp, beatNamed, blankQuote, searchHere } from '../app/_lib/game/core';
+import { makeSession, registerFor, type Register, NPC_LOOKS, withRealm, withSettled, renamePlaces, metNames, foundHere, routeFor, bestGear, growStats, heroFits, relationOf, spendStat, growthFields, playerPower, fightOdds, foeCombat, gmGoal, storyStatus, preparedGoal, offerableJobs, currentGoalOf, guideOf, personalStories, joinTemp, playerActs, dismissTemps, maxHpOf, refitHp, storyFoes, writerFoes, storyProgress, withStory, finalBoss, finaleQuest, bossPlace, foeLevel, defaultMapGenre, npcWhereabouts, goalPath, mapRoute, reachablePins, asideClue, questWeight, applyQuests, questsOf, checkDc, impactOf, fightEdge, storyFights, sellJunk, junkOf, rollOutcome, type Game, type Session, chaptersOpen, promptUpToAct, regionQuestsOf, bossOpen, storyPointsOf, alikeQuest, gritOf, maxManaOf, autoBattleStep, finisherOf, defeatCost, passedBy, joinNeed, withXp, beatNamed, blankQuote, searchHere } from '../app/_lib/game/core';
 import { knownName } from '../app/api/gm/_lib/speech';
 import { takeSettled, splitTail } from '../app/api/gm/_lib/parse';
 import { alignEngineRules, DEATH_RULE } from '../app/_lib/engine-rules';
@@ -1153,6 +1153,22 @@ test('a goal the writer says has ended closes and opens its next step; the game 
   assert.deepEqual(gmGoal(g, errand).goalStates.map(x => x.states), [['계속', '끝남'], ['계속', '끝남', '실패']]);
   const failed = applyReply(g, structuredClone(errand), { text: '【진흙 골목 · 밤】 검을 잃었습니다.', choices: ['간다'], ...read('[목표 상태: 창고의 검 지키기 | 실패]') }, '지킨다.').session;
   assert.deepEqual(failed.quests, [q], "the writer's own errand can fail");
+});
+
+// G51: while a goal's next line meets someone elsewhere, they are there, even met before at home (2026-12-03 data check: 바레나,
+// last seen at 7번 부두, never stood at 해신의 섬 for her line). Once the line is told, where they were last seen again.
+test('someone a waiting line meets elsewhere stands there, though last seen at home', () => {
+  const s0: Session = JSON.parse(renamePlaces(readFileSync(path.join(root, 'tests', 'fixtures', 'stuck-mudlane.json'), 'utf8')));
+  const g = gameOf(s0.gameId), q = '봉인 신전의 바다뱀을 쓰러뜨리고 가문 인장석 되찾기', fight = '바다뱀이 쓰러지고';
+  const s = { ...s0, quests: [q], focus: q, delivered: [...(s0.delivered || []), fight], npcSeen: { ...(s0.npcSeen || {}), 바레나: '7번 부두' } };
+  assert.equal(npcWhereabouts(g, s).바레나, '해신의 섬');
+  assert.equal(npcWhereabouts(g, { ...s, quests: [] }).바레나, '7번 부두', 'no line waiting: where she was last seen');
+});
+
+// The story's first goal is followed from the start (user 2026-12-03: 현재 목표 read 없음 for 1~4 turns in every new game).
+test('a new game follows its first goal at once', () => {
+  const g = gameOf(turns[0].gameId), s = makeSession(g);
+  assert.ok(s.quests?.length === 1 && currentGoalOf(s) === s.quests[0], JSON.stringify({ quests: s.quests, focus: s.focus }));
 });
 
 // 2026-12-03 (thr3o2djt #2190): the scene reached 회색 탑's 해골 병사 while 카시아 was still open; the game told the writer it was a

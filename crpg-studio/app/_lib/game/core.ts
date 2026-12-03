@@ -167,7 +167,9 @@ const STORY_RENAMED: [string, string][] = [
   ["침몰을 지켜본 바레나에게 그날 일 듣기", "사흘 전 상회 배 침몰을 지켜본 바레나에게 이야기 듣기"],
   ["침몰한 배의 선원들을 건져 올린 검은 돛 선장 바레나가, 그들이 상회 사람들 눈을 피해 갈매기 둥지 여관 뒷방에 숨어 지낸다고 알려 준다", "침몰한 배의 선원들을 건져 올린 검은 돛 선장 바레나가, 그날 자기 배가 바로 곁에 있었다며 잔잔하던 바다가 상회 배를 끌어당겼고 물속에서 노랫소리가 들렸다고 털어놓는다. 건져 올린 선원들은 상회 사람들 눈을 피해 갈매기 둥지 여관 뒷방에 숨어 지낸다고 한다"],
   ["여관 뒷방에 숨어 있던 생존 선원 하나가 떨리는 목소리로, 그날 잔잔하던 바다가 배를 끌어당겼고 물속에서 노랫소리가 들렸다고 털어놓는다", "여관 뒷방의 선원들은 겁에 질려 고개만 젓고, 방 한구석에 금저울 상회 인장이 찍힌 묵직한 돈주머니가 놓여 있다: 상회가 먼저 다녀가 입을 막은 것이다"],
-  ["갈매기 둥지 여관 다락방에 사흘째 내려오지 않던 수상한 손님이 창문으로 달아나려 한다", "카시아가 짚어 준 갈매기 둥지 여관 다락방에서, 사흘째 내려오지 않던 청부 암살자가 창문으로 달아나려 한다"],
+  ["갈매기 둥지 여관 다락방에 사흘째 내려오지 않던 수상한 손님이 창문으로 달아나려 한다", "우르술라가 짚어 준 갈매기 둥지 여관 다락방에서, 사흘째 내려오지 않던 청부 암살자가 창문으로 달아나려 한다"],
+  // 카시아 moved to 진흙 골목 (user 2026-12-03: the knight story's store is hers there); 사레타's board goes through 우르술라.
+  ["카시아가 짚어 준 갈매기 둥지 여관 다락방에서, 사흘째 내려오지 않던 청부 암살자가 창문으로 달아나려 한다", "우르술라가 짚어 준 갈매기 둥지 여관 다락방에서, 사흘째 내려오지 않던 청부 암살자가 창문으로 달아나려 한다"],
   ["그림자 손의 배신자", "그림자 숲의 금고털이"],
   ["거점 오두막들은 비어 있고, 금고 열쇠와 청부 계약서 한 장이 버려져 있다. 배신자가 조직을 팔아넘기려고 청부 암살자를 고용해 숲길에 매복을 깔아 두었다", "거점 오두막들은 비어 있고, 비틀어 연 금고 자물쇠와 숲길로 이어진 발자국만 남아 있다. 금고를 턴 청부 암살자가 그림자 손의 추격을 끊으려고 숲길에 매복을 깔아 두었다"],
   // Continuity bridges (story review 2026-11-27): each beat now says what the next one takes for granted.
@@ -1236,7 +1238,10 @@ export const npcWhereabouts = (g: Game, s: Session): Record<string, string> => {
   // Where the writer last put someone ([등장] or a talk there) is where they are (user 2026-12-01: the scene AI decides); the
   // prepared story's place only stands in until then, and home after that. 에드리아, met at 사레타, was sent back to 북문 초소.
   // Where the writer last put someone ([등장] or a talk there), else where they live (G4): the prepared story's place no longer stands in.
-  for (const n of new Set([...Object.values(PLACE_NPCS).flat(), ...Object.keys(due)])) out[n] = s.npcSeen?.[n] || due[n]?.[0] || homeOf(n);
+  // While a goal's next line meets someone somewhere (G51), they are there: met before at home, they stayed there and the line
+  // could not happen (해신의 섬's 바레나 at 7번 부두; 결전 함대's 에드리아 at 북문 초소, 2026-12-03 data check). Otherwise where
+  // the writer last put them, else home.
+  for (const n of new Set([...Object.values(PLACE_NPCS).flat(), ...Object.keys(due)])) out[n] = due[n]?.[0] || s.npcSeen?.[n] || homeOf(n);
   return out;
 };
 export const regionWhere = (g: Game, s: Session) => { const map = (g.maps || []).find(m => m.id === s.mapId); const pin = map?.pins.find(p => p.id === s.pinId); return `${map?.name || ''} ${pin?.name || ''} ${s.scenePlace || ''}`; };
@@ -1764,9 +1769,9 @@ export const PLACE_NPCS: Record<string, string[]> = {
   // Each person once, at the one place they are found (user 2026-11-27): listed at several spots, who-is-here put 바레나 at both
   // 항구 선창 and 7번 부두 while the writer was told 항구 선창, and the scene at 7번 부두 had no one (4th test).
   // A city counts everyone whose place is inside it.
-  '북문 초소': ['에드리아 하르트'], '모험가 길드 레븐홀트 지부': ['브리아'], '부러진 방패 여관': ['한나'], '진흙 골목': ['핍'], '성문 앞 장터': ['말라키아'],
+  '북문 초소': ['에드리아 하르트'], '모험가 길드 레븐홀트 지부': ['브리아'], '부러진 방패 여관': ['한나'], '진흙 골목': ['핍', '카시아'], '성문 앞 장터': ['말라키아'],
   '마탑 출장소': ['미라벨 크로우'], 대장간: ['그리마 철망치'],
-  '7번 부두': ['바레나'], '상인 주거지': ['오틸리에 마른'], '모험가 길드 사레타 지부': ['우르술라'], '소금 골목': ['카시아'],
+  '7번 부두': ['바레나'], '상인 주거지': ['오틸리에 마른'], '모험가 길드 사레타 지부': ['우르술라'],
   왕궁: ['테오도라', '아우렐리아'], '태양 대신전': ['오르벨라', '세라핀', '이졸데'], '마탑 본탑': ['리오네 아스크'],
   그림우드: ['넬', '실바엘', '엘로이즈'], '변경백가 영지': ['레지나 발트'],
 };
@@ -1836,7 +1841,10 @@ export const makeSession = (g: Game): Session => withStoryItems(g, wearStartGear
   x: Math.floor(g.size / 2), y: Math.floor(g.size / 2), hp: g.hp,
   inventory: combinedStartingItems(g.prompt || '', g.startingEquipment || '').filter(n => !storyReplaces(g, n)),
   characterValues: startValues(g), characterEquipment: {}, characterGold: (g.characterConfig || defaultCharacterConfig()).initialGold,
-  flags: [], triggeredEvents: [], delivered: [], currentGoal: '', quests: mainPrologue(g.wizardMain)?.firstQuest ? [mainPrologue(g.wizardMain)!.firstQuest] : [], reputation: 0, party: [], goalCompleted:false, relationships: [], sceneNpcs: [], suggestedActions: [], activeImageKey: undefined, roll: null, pendingCheck: null, lastCheck: null,
+  flags: [], triggeredEvents: [], delivered: [], currentGoal: '', quests: mainPrologue(g.wizardMain)?.firstQuest ? [mainPrologue(g.wizardMain)!.firstQuest] : [],
+  // The story's first goal is the one followed from the start (user 2026-12-03: the top bar read 없음 for 1~4 turns until the
+  // writer's first [목표:]); later goals are the writer's [목표:] or handed on when one ends (turn.ts).
+  ...(mainPrologue(g.wizardMain)?.firstQuest ? { focus: mainPrologue(g.wizardMain)!.firstQuest, focusAt: 0 } : {}), reputation: 0, party: [], goalCompleted:false, relationships: [], sceneNpcs: [], suggestedActions: [], activeImageKey: undefined, roll: null, pendingCheck: null, lastCheck: null,
   log: [prologueText(g).trim() ? `프롤로그: ${prologueText(g).trim()}` : 'GM: 모험의 첫 장이 열린다. 주변 풍경을 살피며 어디로 향할지 정할 수 있다.']
 }));
 
