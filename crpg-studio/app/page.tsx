@@ -2282,7 +2282,7 @@ export default function Home() {
     <button type="button" className="btn primary" disabled={!diceRoll.done || busy} autoFocus onClick={() => void confirmRoll()}>{diceRoll.done ? '확인' : '굴리는 중…'}</button>
   </div></div>; })()}
   {/* Shown as soon as the clear is settled, mid-talk too (user: waiting for the talk to end, it got lost behind the next scenes). */}
-  {questClear && <div key={questClear.key} className="battleResultBackdrop" role="dialog" aria-modal="true" aria-labelledby="quest-clear-title" onClick={() => setQuestClear(null)}><div className="battleResultModal questClear" onClick={e => e.stopPropagation()}>
+  {questClear && <div key={questClear.key} className="battleResultBackdrop" role="dialog" aria-modal="true" aria-labelledby="quest-clear-title"><div className="battleResultModal questClear" onClick={e => e.stopPropagation()}>
     <span className="battleResultIcon"><Trophy size={30}/></span>
     <h2 id="quest-clear-title">퀘스트 클리어!</h2>
     <ul className="questClearList">{questClear.quests.map(q => <li key={q.name}><Check size={14}/><span>{q.name}{q.giver && <small>의뢰인 {q.giver}</small>}</span></li>)}</ul>
