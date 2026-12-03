@@ -600,9 +600,7 @@
    "넬 지인 5",
    "엘로이즈 지인 10"
   ],
-  "sceneNpcs": [
-   "엘로이즈"
-  ],
+  "sceneNpcs": [],
   "choices": [],
   "talkPurpose": {
    "npc": "엘로이즈",

@@ -1488,7 +1488,7 @@ export default function Home() {
       const goal = session.talkJoin ? goalled.task?.text || then || currentGoalOf(session) : '';
       const joins = !!session.talkJoin && !party.includes(npc) && party.length < PARTY_LIMIT;
       if (goal && !joins && party.length >= PARTY_LIMIT) setNotice(`파티가 가득 차 ${npc}${josa(npc, '은')} 함께 가지 못합니다.`);
-      const ended: Session = { ...goalled, talkJoin: undefined, talkTask: undefined, talkEnded: undefined, talkAccept: undefined, talkNext: undefined, talkChoices: undefined, mode: undefined, talkNpc: undefined, sceneNpcs: (session.sceneNpcs || []).includes(npc) ? session.sceneNpcs : [...(session.sceneNpcs || []), npc].slice(-3), handledNpcs: [...new Set([...(session.handledNpcs || []), npc])], suggestedActions: ways, log: [...goalled.log, `시스템: ${npc}${josa(npc, '와')}의 대화가 끝났습니다.`] };
+      const ended: Session = { ...goalled, talkJoin: undefined, talkTask: undefined, talkEnded: undefined, talkAccept: undefined, talkNext: undefined, talkChoices: undefined, mode: undefined, talkNpc: undefined, sceneNpcs: (session.sceneNpcs || []).filter(n => n !== npc), handledNpcs: [...new Set([...(session.handledNpcs || []), npc])], suggestedActions: ways, log: [...goalled.log, `시스템: ${npc}${josa(npc, '와')}의 대화가 끝났습니다.`] };
       const closed = joins ? joinTemp(ended, npc, goal) : ended;
       setSession(keepMemories(closed));
       void rememberTalk(session, npc);
@@ -1496,7 +1496,7 @@ export default function Home() {
       if (!ways.length) await drawChoicesIfStuck(closed, `${npc}${josa(npc, '와')}의 대화를 마친다.`);
       return;
     }
-    const next: Session = { ...session, mode: undefined, talkNpc: undefined, sceneNpcs: (session.sceneNpcs || []).includes(npc) ? session.sceneNpcs : [...(session.sceneNpcs || []), npc].slice(-3), handledNpcs: [...new Set([...(session.handledNpcs || []), npc])], suggestedActions: [], log: [...session.log, `시스템: ${npc}${josa(npc, '와')}의 대화를 마쳤습니다.`] };
+    const next: Session = { ...session, mode: undefined, talkNpc: undefined, sceneNpcs: (session.sceneNpcs || []).filter(n => n !== npc), handledNpcs: [...new Set([...(session.handledNpcs || []), npc])], suggestedActions: [], log: [...session.log, `시스템: ${npc}${josa(npc, '와')}의 대화를 마쳤습니다.`] };
     setSession(next);
     void rememberTalk(session, npc);
     await requestGM(`${npc}${josa(npc, '와')}의 대화가 방금 끝났다. ${npc}의 대사를 다시 쓰거나 대화 내용을 요약하지 말고, 대화 직후 그 자리의 모습만 1~2문장으로 짧게 서술하라. 장소는 옮기지 말고, 다음에 할 일을 1번 선택지로 제시하라.`, next, undefined, false);
