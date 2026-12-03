@@ -122,8 +122,6 @@ const PLACE_RENAMED: [RegExp, string][] = [
 // with portraits). Goals and told steps are matched by their exact words (quests, delivered, the log's step lines), so saved
 // games and saves get the new words on load as well.
 const STORY_RENAMED: [string, string][] = [
-  // 에드리아 no longer asks for a report back (user 2026-12-03: the patrol ends at the fight, no report step).
-  ["견습 순찰을 돌며 그 장물 거래를 잡아 무기가 어디서 새는지 알아 오라는 것이다", "견습 순찰을 돌며 그 장물 거래를 잡아 무기가 어디서 새는지 밝혀내라는 것이다"],
   // No nameless people on stage (user 2026-11-27): the crowds a step needed are gone from its words.
   ["남은 주민들을 돌보던 약초사 엘로이즈가", "약초사 엘로이즈가"],
   ["회색 탑 폐허 지하에서 실종자들 구해 내기", "회색 탑 폐허 지하의 사교 의식 끊어 내기"],
