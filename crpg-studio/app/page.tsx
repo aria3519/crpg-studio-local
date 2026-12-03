@@ -217,6 +217,23 @@ function ItemCard({ name, session, on, onEquip, onUse, onDiscard, maxHp, onClose
     {onDiscard && <button type="button" className="itemCardDiscard" onClick={onDiscard}>버리기</button>}
   </div>;
 }
+// The game's own yes/no window in place of the browser's window.confirm (user 2026-12-03: it looked out of place).
+type Ask = { icon: React.ReactNode; title: string; text?: string; items?: string[]; ok: string; tone: 'good' | 'danger'; done: (yes: boolean) => void };
+function ConfirmBox({ ask, onAnswer }: { ask: Ask; onAnswer: (yes: boolean) => void }) {
+  useEffect(() => { const key = (e: KeyboardEvent) => { if (e.key === 'Escape') onAnswer(false); }; window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key); }, [onAnswer]);
+  return <div className="askBackdrop" onClick={e => { if (e.target === e.currentTarget) onAnswer(false); }}>
+    <div className={`askBox ${ask.tone}`} role="alertdialog" aria-modal="true" aria-labelledby="ask-title">
+      <span className="askIcon">{ask.icon}</span>
+      <h2 id="ask-title">{ask.title}</h2>
+      {ask.text && <p>{ask.text}</p>}
+      {!!ask.items?.length && <ul className="askItems">{ask.items.map((n, i) => <li key={i}>{n}</li>)}</ul>}
+      <div className="askActions">
+        <button type="button" className="askNo" autoFocus={ask.tone === 'danger'} onClick={() => onAnswer(false)}>취소</button>
+        <button type="button" className="askYes" autoFocus={ask.tone === 'good'} onClick={() => onAnswer(true)}>{ask.ok}</button>
+      </div>
+    </div>
+  </div>;
+}
 // The big cities' shop window: gear by kind with what it does to 전투력 against what is worn, the next grade locked
 // with its level, and potions. Prices and stock come from shop.ts.
 type ShopTab = 'all' | 'weapon' | 'armor' | 'accessory' | 'item';
@@ -241,7 +258,7 @@ function ShopPanel({ game, session, city, onBuy, onSellJunk, onClose }: { game: 
       </header>
       <div className="shopTabs" role="tablist">{tabs.map(([k, label]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'active' : ''} onClick={() => setTab(k)}>{label}</button>)}</div>
       {/* The bag's bulk sale, here too (user 2026-12-01). */}
-      {junk.length > 0 && <button type="button" className="btn sellJunk" onClick={onSellJunk}>안 쓰는 장비 {junk.length}개 팔기 · +{junk.reduce((t, n) => t + sellPrice(infoOf(n, session.itemInfo)), 0)}골드</button>}
+      {junk.length > 0 && <button type="button" className="shopSellJunk" onClick={onSellJunk}><Coins size={16}/> 안 쓰는 장비 {junk.length}개 팔기 <b>+{junk.reduce((t, n) => t + sellPrice(infoOf(n, session.itemInfo)), 0).toLocaleString('ko-KR')}골드</b></button>}
       <div className="shopGrid">
         {(tab === 'all' || tab === 'item') && <div className="shopCard grade0 shopPotion">
           <div className="shopCardTop"><span className="shopBadge">소모품</span>{pCount > 0 && <span className="shopOwned">보유 {pCount}</span>}</div>
@@ -560,6 +577,8 @@ export default function Home() {
   const [questsSeen, setQuestsSeen] = useState<string[] | null>(null);
   useEffect(() => { if (!questsSeen || (questsOpen && questsOf(session).some(q => !questsSeen.includes(q)))) setQuestsSeen(questsOf(session)); }, [questsSeen, questsOpen, questsOf(session).join('\n')]);
   // The quest window lists the other open quests; the current goal shows on its own and is left out.
+  const [ask, setAsk] = useState<Ask | null>(null);
+  const confirmBox = (o: Omit<Ask, 'done'>) => new Promise<boolean>(done => setAsk({ ...o, done }));
   const sideQuests = questsOf(session).filter(q => q !== currentGoalOf(session));
   const questNew = !!questsSeen && sideQuests.some(q => !questsSeen.includes(q));
   // A game with only its prologue so far reads it in the scene box first, like any new scene.
@@ -836,9 +855,9 @@ export default function Home() {
     moved.current = { map: '', pin: '', place: '', kind: '', seq: moved.current.seq };
     setView('play');
   }
-  function newGame() {
+  async function newGame() {
     if (busy) return;
-    if (!window.confirm('현재 플레이 기록을 지우고 처음부터 새로 시작할까요? 게임 제작 설정과 맵은 유지됩니다.')) return;
+    if (!await confirmBox({ icon: <RotateCcw size={30}/>, title: '처음부터 새로 시작할까요?', text: '지금까지의 플레이 기록이 지워집니다. 게임 제작 설정과 맵은 그대로 남습니다.', ok: '새로 시작', tone: 'danger' })) return;
     setAction('');
     directorOwed.current = false; npcMemoryQueue.current = {};
     replaceSession(makeSession(game));
@@ -1514,9 +1533,9 @@ export default function Home() {
     void requestGM(last || '주변을 살핀다', s, undefined, false, undefined, false, true);
   }
   // Abandoning frees a slot; the GM sees it in the log and stops steering toward it.
-  function dropQuest(quest: string) {
+  async function dropQuest(quest: string) {
     if (busy) return;
-    if (!window.confirm(`이 목표를 포기할까요?\n\n${quest}`)) return;
+    if (!await confirmBox({ icon: <Flag size={30}/>, title: '이 목표를 포기할까요?', items: [quest], ok: '포기하기', tone: 'danger' })) return;
     setSession(s => dismissTemps({ ...s, quests: questsOf(s).filter(q => q !== quest), log: [...s.log, `시스템: 목표 포기 — ${quest}`] }));
   }
   // Drinks a healing potion: works in a fight too, where the next exchange starts from the healed HP.
@@ -1525,15 +1544,15 @@ export default function Home() {
     if (busy || session.mode) { setNotice('지금은 살 수 없습니다.'); return; }
     setSession(s => buyFromShop(game, s, name, info, price) || s);
   }
-  function sellAllJunk() {
+  async function sellAllJunk() {
     if (busy || session.mode === 'combat') { setNotice('전투 중에는 팔 수 없습니다.'); return; }
-    const junk = junkOf(game, session);
-    if (!junk.length || !window.confirm(`장착하지 않은 장비 ${junk.length}개를 팔까요?\n${junk.join(', ')}`)) return;
+    const junk = junkOf(game, session), gold = junk.reduce((t, n) => t + sellPrice(infoOf(n, session.itemInfo)), 0);
+    if (!junk.length || !await confirmBox({ icon: <Coins size={30}/>, title: `안 쓰는 장비 ${junk.length}개를 팔까요?`, items: junk, ok: `+${gold.toLocaleString('ko-KR')}골드 받고 팔기`, tone: 'good' })) return;
     setSession(s => sellJunk(game, s));
   }
-  function discardItem(item: string, index: number) {
+  async function discardItem(item: string, index: number) {
     if (busy || session.mode === 'combat') { setNotice('전투 중에는 아이템을 버릴 수 없습니다.'); return; }
-    if (!window.confirm(`${item}${josa(item, '을')} 버릴까요?`)) return;
+    if (!await confirmBox({ icon: <Trash2 size={30}/>, title: `${item}${josa(item, '을')} 버릴까요?`, text: '버린 아이템은 되찾을 수 없습니다.', ok: '버리기', tone: 'danger' })) return;
     setSession(s => {
       const inventory = [...(s.inventory || [])], at = inventory[index] === item ? index : inventory.indexOf(item);
       if (at < 0) return s;
@@ -1918,6 +1937,7 @@ export default function Home() {
     {feedbackOpen && <FeedbackDialog gameId={view === 'play' ? game.id : ''} snapshot={view === 'play' ? { level: session.level || 1, goal: currentGoalOf(session), log: session.log.slice(-15) } : undefined} onClose={() => setFeedbackOpen(false)} />}
 
     {view === 'edit' && !publicBeta && <main className="studioPage"><div className="studioHeading"><button className="backButton" onClick={() => setView('library')}><ArrowLeft size={18} /></button><div><h1>게임 제작</h1><p>변경사항은 저장 버튼을 눌러야 보관됩니다.</p></div><div className="studioActions"><span className="saved">{hasUnsavedChanges ? "저장되지 않은 변경사항" : saveStatus === "saved" ? "저장 완료" : "변경사항 없음"}</span><button className="btn primary" type="button" onClick={()=>void saveGames()} disabled={!ready || saving || !hasUnsavedChanges}><Check size={16} /> {saving ? "저장 중..." : "저장"}</button><button className="btn" onClick={() => exportGame(game)}><Download size={16} /> JSON 백업</button><button className="btn dark" onClick={() => start(game)}><Play size={16} /> 테스트 플레이</button></div></div><div className="studioTabs">{tabs.filter(t => t.id === 'prompt' || ((t.id === 'settings' || t.id === 'map') && game.promptDone) || (t.id === 'register' && game.settingsDone)).map(t => <button key={t.id} className={tab === t.id ? 'tabActive' : ''} onClick={() => setTab(t.id)}>{t.label}</button>)}</div><div className="studioColumns"><section className="editPanel"><div className="sectionHeading"><h2>{tabs[currentTab].label}</h2><p>{tab === 'prompt' ? '게임 유형부터 선택해 프롬프트를 완성하세요. 맵과 NPC 이미지는 자동으로 준비됩니다.' : tab === 'map' ? '맵에 장소·건물을 배치하고 각 위치의 이벤트를 설정하세요.' : tab === 'assets' ? '프롬프트의 NPC를 불러와 통일된 화풍으로 이미지를 만들거나 직접 업로드하세요.' : tab === 'settings' ? '게임 프로필과 게임 화면·캐릭터 정보를 구성하세요.' : '보드게임 유형, 플레이 방식, 예상 시간과 해시태그를 설정하세요.'}</p></div>{tab === 'prompt' && <div className="fields"><PromptBuilder game={game} update={update} busy={draftBusy} setBusy={setDraftBusy} error={draftError} setError={setDraftError} onMap={completePrompt}/><div className="tip">프롬프트는 AI GM에게 전달됩니다. 위치 이동은 맵 핀으로 처리하고 D20은 별도 코드로 처리되며, 프롬프트에 적은 모든 규칙이 자동 구현되는 것은 아닙니다.</div></div>}
+    {ask && <ConfirmBox ask={ask} onAnswer={yes => { setAsk(null); ask.done(yes); }}/>}
 {tab === 'assets' && <div className="fields npcEditor"><h3>NPC 관리</h3><p className="assetHelp">NPC 정보를 불러오고 기존 이미지를 관리하거나 직접 업로드할 수 있습니다.</p><p className="assetHelp">기존 NPC 이미지와 직접 업로드한 이미지는 게임 본문 및 관계도에서 계속 사용됩니다.</p><button type="button" className="btn primary" disabled={!!npcBusy||!game.prompt?.trim()} onClick={()=>void extractNpcs()}><Sparkles size={16}/>{npcBusy==='extract'?'NPC 분석 중...':'프롬프트에서 NPC 불러오기'}</button><div className="npcPortraitGrid">{(game.npcPortraits||[]).map(n=><div key={n.id} className="npcPortraitCard"><div className="npcPortraitThumb">{n.image?<img src={n.image} alt={n.name}/>:<ImageIcon size={40}/>}</div><div className="npcPortraitInfo"><strong>{n.name}</strong><small>{n.description}</small><label className="field">성별 <select value={n.gender||"unknown"} onChange={e=>changeNpc(n.id,{gender:e.target.value as "male"|"female"|"unknown"})}><option value="unknown">미설정 · 생성 전 확인</option><option value="male">남성</option><option value="female">여성</option></select></label><label className="field">나이 <input value={n.age||""} onChange={e=>changeNpc(n.id,{age:e.target.value})} placeholder="예: 22세"/></label><label className="field">소속/직책 <input value={n.faction||""} onChange={e=>changeNpc(n.id,{faction:e.target.value})} placeholder="예: 화산파 제자"/></label><label className="field">외형 고정 특징 <textarea rows={2} value={n.visualIdentity||""} onChange={e=>changeNpc(n.id,{visualIdentity:e.target.value})} placeholder="머리색, 눈색, 고유 장식, 무기 등 유지할 특징"/></label><label className="field">외형 설명<textarea rows={3} value={n.appearance} onChange={e=>changeNpc(n.id,{appearance:e.target.value})}/></label><div className="npcPortraitActions"><label className="btn npcUpload"><Upload size={15}/> 직접 업로드<input type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>{void uploadNpc(n.id,e.target.files?.[0]);e.target.value='';}}/></label></div></div></div>)}</div>{!(game.npcPortraits||[]).length&&<p className="assetHelp">NPC가 없습니다. 위의 '프롬프트에서 NPC 불러오기'를 눌러 주세요.</p>}{npcError&&<p className="mapGenerationError" role="alert">{npcError}</p>}<div className="mapCompletion"><p>NPC 이미지가 준비되면 게임 본문과 관계도에서 같은 이미지를 사용합니다. 관계도에는 실제로 만난 NPC만 표시됩니다.</p><button type="button" className="btn primary" onClick={()=>{update({assetsDone:true});setTab('settings');}}>NPC 이미지 완료 · 게임 설정으로 이동 <ChevronRight size={16}/></button></div></div>}
 {tab === 'map' && <div className="fields mapEditor">
   {(() => { const maps = game.maps || []; const hasMap = maps.length > 0; const startMap = maps.find(m => m.id === game.startMapId); const startPin = startMap?.pins.find(p => p.id === game.startPinId && p.kind !== 'exit'); const hasStart = !!startPin; const totalPlaces = maps.reduce((n,m)=>n+m.pins.filter(p=>p.kind !== 'exit').length,0); const hasPlaces = totalPlaces > 0; const mapReady = hasMap && hasPlaces && hasStart; return <div className="mapWorkflowStatus" aria-label="맵 제작 진행 상태"><h3>맵 제작 진행 현황</h3><p className="assetHelp">필수 작업을 완료하면 페이지 맨 아래에 다음 단계 버튼이 표시됩니다.</p><div className="mapWorkflowProgress"><span style={{width:`${(Number(hasMap)+Number(hasPlaces&&hasStart))/2*100}%`}}/></div><div className="mapWorkflowItem"><strong>{hasMap?'✓':'○'} 1. 맵 이미지 준비</strong><span>{hasMap?'완료':'작업 필요'} · 기본 제공 또는 이미지 업로드</span></div><div className="mapWorkflowItem"><strong>{hasPlaces&&hasStart?'✓':'○'} 2. 장소 및 시작 위치 지정</strong><span>{hasPlaces&&hasStart?'완료':!hasPlaces?'장소를 1개 이상 추가하세요':'시작 장소를 지정하세요'}</span></div></div>; })()}

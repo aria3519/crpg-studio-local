@@ -1659,6 +1659,26 @@ details[open]>summary .storyPreview{display:none}
 @keyframes shopShine{0%,60%{left:-60%}100%{left:130%}}
 @keyframes shopPop{0%{opacity:0;transform:translate(-50%,-30%) scale(.6)}15%{opacity:1;transform:translate(-50%,-50%) scale(1.1)}30%{transform:translate(-50%,-50%) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-90%)}}
 @media (prefers-reduced-motion:reduce){.shopModal,.shopBackdrop,.shopShine::after,.shopPop{animation:none}}
+.shopSellJunk{flex:none;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;gap:6px;margin:10px 14px 0;padding:10px 14px;font:inherit;font-size:14px;font-weight:900;border:0;border-radius:12px;background:linear-gradient(180deg,#ffd76a,#e0a526);color:#3b2405;box-shadow:inset 0 -3px 0 rgba(0,0,0,.2),0 3px 0 #8a5a10;cursor:pointer;transition:transform .08s}
+.shopSellJunk b{padding:2px 9px;border-radius:999px;background:#3b2405;color:#ffd76a;font-size:13px}
+.shopSellJunk:active{transform:translateY(2px);box-shadow:inset 0 -2px 0 rgba(0,0,0,.2),0 1px 0 #8a5a10}
+/* The game's yes/no window (ConfirmBox): above the shop (45) and below the feedback window (1000). */
+.askBackdrop{position:fixed;inset:0;z-index:300;display:grid;place-items:center;padding:20px;background:rgba(10,12,20,.7);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);animation:shopFade .15s ease-out}
+.askBox{--tone:#22a352;--toneHi:#5ee08a;--toneLo:#146b34;--toneInk:#06361a;position:relative;width:min(360px,100%);margin-top:34px;padding:46px 20px 18px;border-radius:22px;text-align:center;color:#f5efe1;background:linear-gradient(180deg,#352a48 0%,#1b1726 100%);border:3px solid #c9a24a;box-shadow:0 0 0 5px rgba(201,162,74,.18),0 24px 60px rgba(0,0,0,.6);animation:askPop .32s cubic-bezier(.2,1.5,.4,1)}
+.askBox.danger{--tone:#d9443a;--toneHi:#ff7a6b;--toneLo:#8e1f18;--toneInk:#fff}
+.askIcon{position:absolute;left:50%;top:0;transform:translate(-50%,-50%);display:grid;place-items:center;width:68px;height:68px;border-radius:50%;background:radial-gradient(circle at 35% 30%,var(--toneHi),var(--tone));color:#fff;border:3px solid #c9a24a;box-shadow:0 0 22px color-mix(in srgb,var(--tone) 60%,transparent),inset 0 -4px 0 rgba(0,0,0,.25)}
+.askBox h2{margin:0 0 8px;font-size:19px;font-weight:900;line-height:1.35;word-break:keep-all;text-shadow:0 2px 0 rgba(0,0,0,.35)}
+.askBox p{margin:0 0 6px;font-size:14px;line-height:1.5;color:#cfc6de;word-break:keep-all}
+.askItems{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;max-height:120px;overflow-y:auto;margin:8px 0 4px;padding:8px;list-style:none;border-radius:12px;background:rgba(0,0,0,.28)}
+.askItems li{padding:3px 10px;border-radius:999px;font-size:12.5px;font-weight:800;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14)}
+.askActions{display:grid;grid-template-columns:1fr 1.4fr;gap:10px;margin-top:16px}
+.askActions button{font:inherit;font-size:15px;font-weight:900;padding:12px 10px;border:0;border-radius:14px;cursor:pointer;transition:transform .08s;word-break:keep-all}
+.askNo{background:linear-gradient(180deg,#5c5270,#3f3752);color:#e6deef;box-shadow:inset 0 -3px 0 rgba(0,0,0,.25),0 3px 0 #241f30}
+.askYes{background:linear-gradient(180deg,var(--toneHi),var(--tone));color:var(--toneInk);box-shadow:inset 0 -3px 0 rgba(0,0,0,.2),0 3px 0 var(--toneLo)}
+.askActions button:active{transform:translateY(2px);box-shadow:inset 0 -2px 0 rgba(0,0,0,.2),0 1px 0 rgba(0,0,0,.4)}
+.askActions button:focus-visible{outline:3px solid #ffd76a;outline-offset:2px}
+@keyframes askPop{0%{opacity:0;transform:scale(.7)}60%{opacity:1;transform:scale(1.04)}100%{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.askBackdrop,.askBox{animation:none}}
 @media (max-width:600px){
   .shopBackdrop{padding:0;place-items:end stretch}
   .shopModal{width:100%;max-height:92vh;border-radius:18px 18px 0 0;border-bottom:0}
