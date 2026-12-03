@@ -1207,8 +1207,9 @@ test('a search waiting here is named to the writer; a talk job in its own words 
   assert.deepEqual(searchHere(g, { ...here, delivered: [...(here.delivered || []), '진흙 골목 그림자 손 창고에서 밀수된 무기 더미가 나오고, 그 속에 잿빛 갈매기 문장이 새겨진 낡은 기사검이 섞여 있다. 창고를 지키던 카시아는 사레타에서 온 배에서 넘겨받았다고'] }), [], 'a save that told the longer line has it told');
   const t: { session: Session; data: Record<string, unknown>; message: string } = JSON.parse(renamePlaces(readFileSync(path.join(root, 'tests', 'fixtures', 'patrol-taken.json'), 'utf8')));
   assert.equal(t.data.task, '장물 거래 조사하기');
-  const after = applyReply(g, structuredClone(t.session), structuredClone(t.data), t.message).session;
+  const data = structuredClone(t.data), after = applyReply(g, structuredClone(t.session), data, t.message).session;
   assert.deepEqual(questsOf(after), [q], 'one patrol goal, not two');
+  assert.equal(data.task, q, 'and the talk sets off on that goal (the page keeps data.task as the hidden task)');
   const other = applyReply(g, structuredClone(t.session), { ...structuredClone(t.data), task: '' }, t.message).session;
   assert.deepEqual(questsOf(other), [q]);
 });

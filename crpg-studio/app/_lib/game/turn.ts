@@ -155,7 +155,9 @@ export function applyReply(game: Game, current: Session, data: any, message: str
     // 에드리아's 장물 단속, opened as the exam closed, opened again as the talk's "장물 거래 조사하기").
     const theirs = current.mode === 'talk' && current.talkNpc ? questsOf(current).find(q => !closing.includes(q) && stepOf(game, q) && (goalPeople(game, q).includes(current.talkNpc!) || current.questGivers?.[q] === current.talkNpc)) : undefined;
     const ownJob = (t: string) => { const st = stepOf(game, preparedGoal(game, current, t, closing)); return theirs && (!st || st === stepOf(game, theirs)) ? theirs : t; };
-    const taken = current.mode === 'talk' && current.talkNpc && typeof data.task === 'string' && data.task ? [{ text: ownJob(data.task), giver: current.talkNpc }] : [];
+    // (the page keeps data.task as the hidden task the talk set off on, so it gets the goal's name too)
+    if (current.mode === 'talk' && typeof data.task === 'string' && data.task) data.task = ownJob(data.task);
+    const taken = current.mode === 'talk' && current.talkNpc && typeof data.task === 'string' && data.task ? [{ text: data.task, giver: current.talkNpc }] : [];
     // What a goal the writer closed hands on to opens with it (G47, G60): the writer was told so with the goal (goalStates).
     const handedOn = closing.map(q => nextOpened(game, q)).filter(n => n && ![...questsOf(current), ...questsDone(current)].some(x => sameQuest(x, n))).map(text => ({ text, giver: '' }));
     const addQuests = [...(Array.isArray(data.addQuests) ? data.addQuests : []), ...taken, ...handedOn].flatMap((x: unknown) => { const giver = offeredBy(x), q = preparedGoal(game, current, offerText(x), closing); return q ? [{ text: q, giver }] : []; }).filter((o, i, all) => all.findIndex(p => p.text === o.text) === i);
