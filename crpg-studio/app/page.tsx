@@ -188,13 +188,14 @@ function PrologueRichText({text,game}:{text:string;game:Game}) {
 }
 
 // What a foe brings to a fight: its strength tier plus the gear it wears, and its unique skill.
-function FoeCard({ name, tier: baseTier, level, desc, boss, final }: { name: string; tier: number; level?: number; desc?: string; boss?: boolean; final?: boolean }) {
+function FoeCard({ game, name, tier: baseTier, level, desc, boss, final }: { game: Game; name: string; tier: number; level?: number; desc?: string; boss?: boolean; final?: boolean }) {
   const tier = level ? tierOfLevel(level) : Math.max(1, Math.min(MAX_POWER, baseTier));
-  const base = enemyStats(level ?? levelForTier(tier), boss, foeTraits(name)?.build), worn = enemyGear(tier), skill = enemySkill(name, tier), grade = gradeForTier(tier);
+  // The fight's own numbers (startCombat), the final boss's strength included (finaleScale).
+  const c = foeCombat({ npc: name, monster: true }, tier, level ?? levelForTier(tier), boss, game), skill = enemySkill(name, tier), grade = gradeForTier(tier);
   return <div className={`foeCard${final ? ' foeCardFinal' : ''}`}>
     {final && <div className="foeFinalTag">최종 보스 · Lv.{level ?? levelForTier(tier)}</div>}
     {desc && <p className="foeDesc">{desc}</p>}
-    <div className="foeStats"><span>체력 <b>{(base.hp + worn.hp).toLocaleString('ko-KR')}</b></span><span>공격 <b>{base.damage + worn.damage}</b></span><span>방어 <b>{base.dc + worn.dc}</b></span><span className={`grade${grade}`}>장비 <b>{GRADE_LABELS[grade]}</b></span></div>
+    <div className="foeStats"><span>체력 <b>{c.enemyMaxHp.toLocaleString('ko-KR')}</b></span><span>공격 <b>{c.enemyDamage}</b></span><span>방어 <b>{c.enemyDc}</b></span><span className={`grade${grade}`}>장비 <b>{GRADE_LABELS[grade]}</b></span></div>
     {skill && <div className="foeSkill"><Zap size={13}/> 고유 능력 · {enemySkillText(skill)}</div>}
     {(b => b && <div className="foeSkill">{({ tough: '체력형 — 체력이 많고 한 방은 약함', fierce: '공격형 — 한 방이 세고 체력은 적음', swift: '민첩형 — 맞히기 어렵고 잘 맞힘' } as const)[b]}</div>)(foeTraits(name)?.build)}
   </div>;
@@ -2222,7 +2223,7 @@ export default function Home() {
       {session.talkEnded ? <button type="button" className="btn primary talkEndButton" disabled={busy || talkTyping} onClick={() => void endTalk()}>대화 끝내기</button> : <form className="talkInput" onSubmit={e => { e.preventDefault(); void sayToNpc(action); }}><input value={action} onChange={e => setAction(e.target.value)} maxLength={300} disabled={busy} placeholder={`${session.talkNpc}에게 메시지 보내기`} aria-label="대사 입력"/><button className="btn primary" type="submit" disabled={busy || !action.trim()}><Send size={15}/> 보내기</button><button type="button" className="btn" disabled={busy || talkTyping} onClick={() => void endTalk()}>대화 끝내기</button></form>}
     </div>
     : session.threat ? <div className={`encounterPanel threatPanel${session.threat.npc === finalBoss(game) ? ' threatFinal' : ''}`}>
-      {(() => { const foe = session.threat.monster ? findFoe(defaultMapGenre(game), session.threat.npc) : undefined; const tier = foe?.power ?? session.npcPower?.[session.threat.npc] ?? 3; return <FoeCard name={session.threat.npc} tier={tier} level={session.threat.level} desc={foe?.desc} boss={!!foe?.boss} final={session.threat.npc === finalBoss(game)}/>; })()}
+      {(() => { const foe = session.threat.monster ? findFoe(defaultMapGenre(game), session.threat.npc) : undefined; const tier = foe?.power ?? session.npcPower?.[session.threat.npc] ?? 3; return <FoeCard game={game} name={session.threat.npc} tier={tier} level={session.threat.level} desc={foe?.desc} boss={!!foe?.boss} final={session.threat.npc === finalBoss(game)}/>; })()}
       <div className="encounterActions">
         <button type="button" className="encounterAction encounterFight" disabled={busy} onClick={() => void faceThreat()}><Swords size={22}/><strong>싸운다</strong></button>
         <button type="button" className="encounterAction encounterFlee" disabled={busy} onClick={() => void fleeThreat()}><Footprints size={22}/><strong>도망친다</strong>{(session.reputation || 0) > 0 && <small>명성 -{Math.min(session.reputation || 0, FLEE_REPUTATION)}</small>}</button>
