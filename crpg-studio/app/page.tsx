@@ -221,8 +221,11 @@ function ItemCard({ name, session, on, onEquip, onUse, onDiscard, maxHp, onClose
 // rated yet has no numbers until its reply (enemyMaxHp 0, shown as "?"), never stand-ins (user 2026-12-03).
 const personFight = (c: CombatState, s: Session): CombatState => {
   const known = s.npcCombat?.[c.npc], power = s.npcPower?.[c.npc];
-  return known ? startCombat(c, known) : power ? startCombat(c, { power }) : c;
+  return known ? readied(c, known) : power ? readied(c, { power }) : c;
 };
+// The fight's real numbers before it begins: startCombat also marks it begun (round 1), and the scene's reply still has to
+// open it at round 0 (its opening line, the auto battle).
+const readied = (c: CombatState, enemy: Parameters<typeof startCombat>[1]): CombatState => ({ ...startCombat(c, enemy), round: 0 });
 // The game's own yes/no window in place of the browser's window.confirm (user 2026-12-03: it looked out of place).
 type Ask = { icon: React.ReactNode; title: string; text?: string; items?: string[]; ok: string; tone: 'good' | 'danger'; done: (yes: boolean) => void };
 function ConfirmBox({ ask, onAnswer }: { ask: Ask; onAnswer: (yes: boolean) => void }) {
@@ -1397,7 +1400,7 @@ export default function Home() {
   async function startMonsterFight(foe: Foe, base: Session, lead = '', met?: number, told = false, heroStarts = false) {
     const level = met ?? foeLevel(game, base, foe), stats = enemyStats(level, !!foe.boss, foeTraits(foe.name)?.build), edge = fightEdge(game, base, foe.name);
     // Shown as it will fight from the first frame, gear included (user 2026-12-03: 29/29 showed, then 69): no stand-in numbers.
-    const next: Session = { ...base, hp: edge.hp, mode: 'combat', talkNpc: undefined, combat: startCombat({ npc: foe.name, monster: true, boss: !!foe.boss, level, lethal: true, foeDesc: foe.desc, power: foe.power, openCut: edge.openCut, enemyHp: stats.hp, enemyMaxHp: stats.hp, enemyDc: stats.dc, enemyDamage: stats.damage, round: 0 }, { hp: stats.hp, dc: stats.dc, damage: stats.damage, power: foe.power }),
+    const next: Session = { ...base, hp: edge.hp, mode: 'combat', talkNpc: undefined, combat: readied({ npc: foe.name, monster: true, boss: !!foe.boss, level, lethal: true, foeDesc: foe.desc, power: foe.power, openCut: edge.openCut, enemyHp: stats.hp, enemyMaxHp: stats.hp, enemyDc: stats.dc, enemyDamage: stats.damage, round: 0 }, { hp: stats.hp, dc: stats.dc, damage: stats.damage, power: foe.power }),
       npcCombat: { ...(base.npcCombat || {}), [foe.name]: { hp: stats.hp, dc: stats.dc, damage: stats.damage, power: foe.power } },
       suggestedActions: [], lastCheck: null, log: [...base.log, ...(base.log[base.log.length - 1]?.startsWith(`시스템: 습격! ${foe.name}`) ? [] : [heroStarts ? `시스템: 전투 시작! ${foe.name}에게 덤벼듭니다.` : `시스템: 습격! ${foe.name}${josa(foe.name, '이')} 나타났습니다.`]), ...edge.log] };
     // A foe the scene already showed attacking starts at once: one more scene told the same charge again (2026-11-20 log: wolves x3).
