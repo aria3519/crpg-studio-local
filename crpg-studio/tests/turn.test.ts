@@ -1184,3 +1184,14 @@ test('a paid tip moves the writer\'s [골드] as given, region stories by fame, 
   const arrived = applyReply(g, structuredClone(s0), { text: '【진흙 골목 · 낮】 골목에 닿습니다.', choices: ['간다'], hpDelta: -15 }, '시스템이 이동을 확정했습니다. 플레이어가 진흙 골목에 도착했습니다.').session;
   assert.equal(arrived.hp, s0.hp);
 });
+
+// 권민재 2026-12-03: 뒷골목 불량배 showed 29/29 at the start, then fought at 69 (gear added once the scene came back).
+test('a fight shows from its start the HP it fights with', () => {
+  const { startCombat } = require('../app/_lib/game/core'), { enemyStats } = require('../app/_lib/progression');
+  const stats = enemyStats(5), known = { hp: stats.hp, dc: stats.dc, damage: stats.damage, power: 2 };
+  const shown = startCombat({ npc: '뒷골목 불량배', monster: true, level: 5, power: 2, enemyHp: stats.hp, enemyMaxHp: stats.hp, enemyDc: stats.dc, enemyDamage: stats.damage, round: 0 }, known);
+  const fought = startCombat(shown, known);
+  assert.ok(shown.enemyMaxHp > stats.hp, 'gear is in the first number');
+  assert.equal(fought.enemyMaxHp, shown.enemyMaxHp, 'the scene coming back does not change it');
+  assert.equal(fought.enemyHp, shown.enemyHp);
+});

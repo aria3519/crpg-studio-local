@@ -217,6 +217,12 @@ function ItemCard({ name, session, on, onEquip, onUse, onDiscard, maxHp, onClose
     {onDiscard && <button type="button" className="itemCardDiscard" onClick={onDiscard}>버리기</button>}
   </div>;
 }
+// A person's strength is known once fought (npcCombat) or met (their sheet's tier, npcPower). A stranger the scene AI has not
+// rated yet has no numbers until its reply (enemyMaxHp 0, shown as "?"), never stand-ins (user 2026-12-03).
+const personFight = (c: CombatState, s: Session): CombatState => {
+  const known = s.npcCombat?.[c.npc], power = s.npcPower?.[c.npc];
+  return known ? startCombat(c, known) : power ? startCombat(c, { power }) : c;
+};
 // The game's own yes/no window in place of the browser's window.confirm (user 2026-12-03: it looked out of place).
 type Ask = { icon: React.ReactNode; title: string; text?: string; items?: string[]; ok: string; tone: 'good' | 'danger'; done: (yes: boolean) => void };
 function ConfirmBox({ ask, onAnswer }: { ask: Ask; onAnswer: (yes: boolean) => void }) {
@@ -1387,7 +1393,8 @@ export default function Home() {
   // Monsters and hostile gangs are enemies on sight: straight into combat, never into the relationship list.
   async function startMonsterFight(foe: Foe, base: Session, lead = '', met?: number, told = false, heroStarts = false) {
     const level = met ?? foeLevel(game, base, foe), stats = enemyStats(level, !!foe.boss, foeTraits(foe.name)?.build), edge = fightEdge(game, base, foe.name);
-    const next: Session = { ...base, hp: edge.hp, mode: 'combat', talkNpc: undefined, combat: { npc: foe.name, monster: true, boss: !!foe.boss, level, lethal: true, foeDesc: foe.desc, power: foe.power, openCut: edge.openCut, enemyHp: stats.hp, enemyMaxHp: stats.hp, enemyDc: stats.dc, enemyDamage: stats.damage, round: 0 },
+    // Shown as it will fight from the first frame, gear included (user 2026-12-03: 29/29 showed, then 69): no stand-in numbers.
+    const next: Session = { ...base, hp: edge.hp, mode: 'combat', talkNpc: undefined, combat: startCombat({ npc: foe.name, monster: true, boss: !!foe.boss, level, lethal: true, foeDesc: foe.desc, power: foe.power, openCut: edge.openCut, enemyHp: stats.hp, enemyMaxHp: stats.hp, enemyDc: stats.dc, enemyDamage: stats.damage, round: 0 }, { hp: stats.hp, dc: stats.dc, damage: stats.damage, power: foe.power }),
       npcCombat: { ...(base.npcCombat || {}), [foe.name]: { hp: stats.hp, dc: stats.dc, damage: stats.damage, power: foe.power } },
       suggestedActions: [], lastCheck: null, log: [...base.log, ...(base.log[base.log.length - 1]?.startsWith(`시스템: 습격! ${foe.name}`) ? [] : [heroStarts ? `시스템: 전투 시작! ${foe.name}에게 덤벼듭니다.` : `시스템: 습격! ${foe.name}${josa(foe.name, '이')} 나타났습니다.`]), ...edge.log] };
     // A foe the scene already showed attacking starts at once: one more scene told the same charge again (2026-11-20 log: wolves x3).
@@ -1507,7 +1514,7 @@ export default function Home() {
     if (busy && !ambush) return;
     const lethal = how === '목숨', respect = how === '겨루기';
     const edge = fightEdge(game, base, npc);
-    const next: Session = { ...base, hp: edge.hp, mode: 'combat', relationships: meetNpc(base, npc), combat: { lethal, respect, npc, openCut: edge.openCut, enemyHp: 60, enemyMaxHp: 60, enemyDc: 12, enemyDamage: 8, round: 0 }, handledNpcs: [...(base.handledNpcs || []), npc], clashed: { ...(base.clashed || {}), [npc]: playerActs(base) }, suggestedActions: [], lastCheck: null, log: [...base.log, ambush ? `시스템: ${npc}${josa(npc, '이')} 덤벼듭니다!` : respect ? `시스템: ${npc}${josa(npc, '와')} 실력을 겨룹니다.` : `시스템: ${npc}${josa(npc, '와')} 전투가 시작됐습니다.`, ...meetNotes(base, meetNpc(base, npc), npc), ...edge.log] };
+    const next: Session = { ...base, hp: edge.hp, mode: 'combat', relationships: meetNpc(base, npc), combat: personFight({ lethal, respect, npc, openCut: edge.openCut, enemyHp: 0, enemyMaxHp: 0, enemyDc: 0, enemyDamage: 0, round: 0 }, base), handledNpcs: [...(base.handledNpcs || []), npc], clashed: { ...(base.clashed || {}), [npc]: playerActs(base) }, suggestedActions: [], lastCheck: null, log: [...base.log, ambush ? `시스템: ${npc}${josa(npc, '이')} 덤벼듭니다!` : respect ? `시스템: ${npc}${josa(npc, '와')} 실력을 겨룹니다.` : `시스템: ${npc}${josa(npc, '와')} 전투가 시작됐습니다.`, ...meetNotes(base, meetNpc(base, npc), npc), ...edge.log] };
     setSession(next);
     await requestGM(`${ambush ? `${npc}${josa(npc, '이')} 덤벼듭니다. 대화 없이 전투가 시작됩니다.` : `${npc}${josa(npc, '와')} ${respect ? '실력을 겨룹니다' : lethal ? '목숨을 걸고 싸웁니다' : '싸웁니다'}.`}${edge.note}`, next);
   }
@@ -2151,7 +2158,7 @@ export default function Home() {
             {!!ev?.taken && <i key={`ps${c.round}`} className="battleSlash battleSlashBack battleLate" aria-hidden="true"/>}
           </div>
           <div className="battleSide battleEnemy">
-            <div className="battleHp"><span>{c.npc} Lv.{c.level ?? levelForTier(c.power || 3)}</span><div><i style={{width:`${c.enemyHp / Math.max(1, c.enemyMaxHp) * 100}%`}}/></div><b>{c.enemyHp}/{c.enemyMaxHp}</b></div>
+            <div className="battleHp"><span>{c.npc} Lv.{c.enemyMaxHp > 0 ? c.level ?? levelForTier(c.power || 3) : '?'}</span><div><i style={{width:`${c.enemyMaxHp > 0 ? c.enemyHp / c.enemyMaxHp * 100 : 100}%`}}/></div><b>{c.enemyMaxHp > 0 ? `${c.enemyHp}/${c.enemyMaxHp}` : '?/?'}</b></div>
             <div key={`e${c.round}`} className={`battleBody${ev && ev.taken !== null && !c.result ? ' battleLungeLeft battleCounter' : ''}`}>
               <div className={`battleReact${c.result === 'win' ? ' battleDown' : react(ev?.dealt, ev?.critDealt) + ' battleEarly'}`}>{enemyImage && !c.monster ? <img src={enemyImage} alt={c.npc} draggable={false}/> : c.monster ? <div className="battleMonsterArt">{foeImage(defaultMapGenre(game), c.npc) && <img src={foeImage(defaultMapGenre(game), c.npc)} alt={c.npc} draggable={false} onLoad={e => e.currentTarget.parentElement?.classList.add('hasArt')} onError={e => { e.currentTarget.style.display = 'none'; }}/>}<div className="sceneNpcSilhouette battleMonster"><Skull size={54}/></div></div> : <div className="sceneNpcSilhouette"><Users size={42}/></div>}</div>
             </div>
