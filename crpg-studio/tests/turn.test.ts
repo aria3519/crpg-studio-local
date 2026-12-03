@@ -1143,6 +1143,10 @@ test('a goal the writer says has ended closes and opens its next step; the game 
   const ended = scene(read(`[목표 상태: ${q} | 끝남]`));
   assert.deepEqual(ended.quests, [next], '끝남: closed, and its next step opens');
   assert.ok(ended.log.some(l => l === `시스템: 새 목표 — ${next}`), ended.log.slice(-6).join(' / '));
+  // The goal followed was closed and its next opened: the next is followed (user 2026-12-03: 카시아 opened, the current goal went blank).
+  const closeWith = (focus: string | undefined) => applyReply(g, { ...structuredClone(s0), focus }, { text: '【진흙 골목 · 낮】 창고 앞에 섭니다.', choices: ['간다'], ...read(`[목표 상태: ${q} | 끝남]`) }, '창고의 검을 모은다.').session;
+  assert.equal(currentGoalOf(closeWith(q)), next, 'the followed goal ended: its next is followed');
+  assert.equal(currentGoalOf(closeWith(undefined)), '', 'a goal not followed ends: the game picks nothing');
   assert.deepEqual(scene(read(`[목표 상태: ${q} | 실패]`)).quests, [q], 'a story step has no 실패 (G61): it stays open');
   assert.deepEqual(scene(read(`[실패: ${q}]`)).quests, [q], 'nor by [실패]');
   const errand = { ...s0, quests: [q, '창고의 검 지키기'] };

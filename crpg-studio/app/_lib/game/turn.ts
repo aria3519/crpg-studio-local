@@ -238,7 +238,9 @@ export function applyReply(game: Game, current: Session, data: any, message: str
     // (user 2026-11-30: save points only at the story's key points).
     const marked = judged.length > 0 || questLog.added.length + questLog.done.length + questLog.failed.length > 0;
     // The goal followed from now on is the writer's [목표:] (user 2026-12-01); the game no longer picks one when goals come or go.
-    const said = typeof data.focusGoal === 'string' ? data.focusGoal : '', focusTo = said ? questLog.quests.find(q => sameQuest(q, said)) : undefined;
+    // When the writer closes the goal followed and its next goal opens, the next is followed: the writer's 끝남 carried out (G-focus, user 2026-12-03).
+    const said = typeof data.focusGoal === 'string' ? data.focusGoal : '', was = currentGoalOf(current), handed = was && questLog.done.includes(was) ? questLog.quests.find(q => sameQuest(q, nextOpened(game, was))) : undefined;
+    const focusTo = said ? questLog.quests.find(q => sameQuest(q, said)) || handed : handed;
     // Where people were last seen: the place this scene or talk is at (npcWhereabouts). 에드리아 was met in a talk at 7번 부두.
     const seenAt = current.scenePlace || (game.maps || []).find(m => m.id === current.mapId)?.pins.find(p => p.id === current.pinId)?.name || '';
     const seenNow = current.mode === 'talk' && current.talkNpc ? [current.talkNpc] : !current.mode ? stageNpcs : [];
