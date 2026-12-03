@@ -209,6 +209,11 @@ test('a finished goal brings the hero up to the story level', () => {
   // A hero behind the story (points from the main line) is caught up when a goal finishes.
   const behind = finish(5, 9), p = storyProgress(g, behind)!;
   assert.equal(behind.level, storyLevel(p.done / p.total), 'caught up to the story');
+  // The main line done, the same goal pays ×6 (user 2026-12-03): Lv.80 to the final boss in a handful of side goals.
+  const line = mainChain(g)!.slice(0, -1).map(st => `시스템: 목표 완료 — ${st.q}`);
+  const pay = (log: string[]) => { const r = run({ ...t0, session: { ...structuredClone(t0.session), level: 80, xp: 0, storyPoints: 28.8, log, quests: ['떠돌이 상인 호위하기'] }, data: { ...t0.data, ambush: '', completedQuests: ['떠돌이 상인 호위하기'] } }); return r.session.level || 1; };
+  assert.equal(pay(line), 81, `after the main line this small goal (0.2 of a level) is 1.2 levels: ${pay(line)}`);
+  assert.equal(pay([]), 80, 'before it, under a level');
 });
 // Any finished goal moves the bar; the boss's story line (the old main story) carries 80% of it and, once done, opens the way
 // to the final boss at once, at whatever percent: the player goes now or grows first (user 2026-11-20).

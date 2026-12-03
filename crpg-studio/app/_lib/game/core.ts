@@ -573,6 +573,8 @@ const QUEST_STAKES: Record<Weight, Stake> = {
 };
 const payOf = (s: Stake, level: number, maxHp: number) => ({ xp: Math.round(xpToNext(Math.max(1, level)) * s.xp * earlyBoost(level)), gold: s.gold * (Math.max(1, level) + 1), rep: s.rep, gear: s.gear, hurt: Math.round(maxHp * s.hurt) });
 export const questStakes = (w: Weight, level: number) => payOf(QUEST_STAKES[w], level, 0);
+// Experience a goal pays once the main line is done (turn.ts), ×6 (user 2026-12-03): Lv.80 to ~95 in 5-7 normal side goals.
+export const AFTER_MAIN_XP = 6;
 // The money scale for amounts agreed in a scene ([골드]); a goal's own pay is the game's (questStakes on [끝남]).
 export const rewardGuide = (level: number) => { const g = (w: Weight) => questStakes(w, level).gold.toLocaleString(); return `잔심부름·정보값 ${g('small')}골드, 보통 의뢰 ${g('normal')}골드, 큰 의뢰 ${g('big')}골드, 이야기 하나를 매듭짓는 일 ${g('decisive')}골드 안팎`; };
 // A goal's weight from where it came from: the finale is decisive, a region story or board job normal, anything play
