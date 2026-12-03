@@ -593,7 +593,7 @@ export const questWeight = (g: Game, q: string): Weight => {
 const storySteps = (g: Game) => { const m = mainPrologue(g.wizardMain); return [...(mainChain(g) || (m?.firstQuest ? [{ q: m.firstQuest, beats: m.firstBeats }] : [])), ...regionQuestsOf(g).flatMap(r => [{ q: r.title, beats: r.steps.flatMap(x => x.beats) }, ...r.steps])]; };
 // The goal as written first, then a step, and a story title last: '정령나무가 시드는 원인 찾기' matched its story's title
 // (시드는 정령나무) and waited for all four of its beats after its own two were done (6th playtest).
-const stepOf = (g: Game, q: string) => { if (!q) return undefined; const all = storySteps(g), titles = new Set(regionQuestsOf(g).map(r => r.title)); return all.find(x => x.q === q) || all.find(x => !titles.has(x.q) && alikeQuest(x.q, q)) || all.find(x => alikeQuest(x.q, q)); };
+export const stepOf = (g: Game, q: string) => { if (!q) return undefined; const all = storySteps(g), titles = new Set(regionQuestsOf(g).map(r => r.title)); return all.find(x => x.q === q) || all.find(x => !titles.has(x.q) && alikeQuest(x.q, q)) || all.find(x => alikeQuest(x.q, q)); };
 // What the hero already found here, from any step: told once, a search here has nothing new. Without it the writer
 // re-told the 관측소 log's whole finding on every look (2026-11-20).
 // The writers' hidden answers ("무엇 — 내용", parse.ts takeSettled): one per thing, a later answer for the same thing replaces it.
@@ -603,6 +603,9 @@ export const withSettled = (old: string[] = [], add: unknown): string[] => {
   return [...old.filter(o => !fresh.some(n => key(n) === key(o))), ...fresh].slice(-20);
 };
 export const foundHere = (g: Game, s: Session) => { const where = regionWhere(g, s); return [...new Set(storySteps(g).flatMap(x => x.beats || []).filter(b => b.do === 'search' && b.at.some(w => where.includes(w)) && wasTold(s.delivered, b.then)).map(b => b.then))]; };
+// An open goal's search not yet told that waits here, as its goalPath line: a fight is named to the writer when it ends
+// (page.tsx 전투 결과), a search was named nowhere and the writer missed 장물 단속's 창고 twice (권민재 2026-12-01, 12-03).
+export const searchHere = (g: Game, s: Session) => { const where = regionWhere(g, s); return [...new Set(questsOf(s).flatMap(q => (stepOf(g, q)?.beats || []).filter(b => b.do === 'search' && b.at.some(w => where.includes(w)) && !wasTold(s.delivered, b.then)).map(b => `${beatGoal(b)} → ${b.then}`)))]; };
 // The step that follows a goal in its own story (the main chain or a region story).
 const nextStepOf = (g: Game, q: string) => { for (const steps of [mainChain(g) || [], ...regionQuestsOf(g).map(r => r.steps)]) { const i = steps.findIndex(x => alikeQuest(x.q, q)); if (i >= 0) return steps[i + 1]; } return undefined; };
 export const goalPath = (g: Game, q: string, s?: Session): string[] => {

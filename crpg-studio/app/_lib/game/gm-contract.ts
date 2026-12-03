@@ -10,7 +10,7 @@ export type GmStateKey =
   | 'items' | 'knownNpcs' | 'npcNames' | 'level' | 'localStories' | 'jobs' | 'openGoals' | 'partyJobs' | 'prices' | 'goalPaths' | 'locationDescription' | 'locationName' | 'locations' | 'mapName'
   | 'mapPin' | 'maxHp' | 'maxQuests' | 'monsters' | 'storyFoes' | 'metPeople' | 'jobsLater' | 'npcProfiles' | 'comingBack' | 'party' | 'partyLevels' | 'placeSeed' | 'quests'
   | 'recentFoes' | 'relationships' | 'reputation' | 'reputationRank' | 'roll' | 'sceneNpcs'
-  | 'storyNext' | 'storyPlan' | 'trainableStats' | 'whereabouts' | 'xp' | 'firstVoices' | 'time' | 'foundHere' | 'passedBy' | 'settled' | 'heroVoice';
+  | 'storyNext' | 'storyPlan' | 'trainableStats' | 'whereabouts' | 'xp' | 'firstVoices' | 'time' | 'foundHere' | 'searchHere' | 'passedBy' | 'settled' | 'heroVoice';
 export type GmState = { [K in GmStateKey]?: any };
 export type GmBodyKey =
   | 'action' | 'closeTalk' | 'combat' | 'debug' | 'diceResult' | 'genre' | 'hero' | 'history' | 'initialEquipment'

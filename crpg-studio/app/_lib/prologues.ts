@@ -32,7 +32,9 @@ export const MAIN_PROLOGUES: Record<string, MainPrologue> = {
     questChain: [
       // 1막 견습 단원 (레븐홀트)
       { q: '견습 순찰로 진흙 골목의 장물 거래 단속하기', beats: [
-        { do: 'search', at: ['진흙 골목'], with: ['카시아'], then: '진흙 골목 그림자 손 창고에서 밀수된 무기 더미가 나오고, 그 속에 잿빛 갈매기 문장이 새겨진 낡은 기사검이 섞여 있다. 창고를 지키던 카시아는 사레타에서 온 배에서 넘겨받았다고만 하고 나머지 물건의 행방은 입을 다문 채, 뒷문 쪽으로 눈짓을 보낸다' },
+        // What is found, only: 카시아's word on the 사레타 ship rode in the same line, never came up, and the line was never marked (2026-12-03).
+        // Saves that told the longer line still count it (wasTold reads a line as told when one starts with the other).
+        { do: 'search', at: ['진흙 골목'], with: ['카시아'], then: '진흙 골목 그림자 손 창고에서 밀수된 무기 더미가 나오고, 그 속에 잿빛 갈매기 문장이 새겨진 낡은 기사검이 섞여 있다' },
         { do: 'defeat', foe: '뒷골목 불량배', at: ['진흙 골목'], then: '카시아가 부른 골목 패거리가 쓰러지는 사이 카시아는 골목 어둠 속으로 자취를 감추고, 그녀가 떨군 찢어진 운송 쪽지에 "그믐밤, 북문 밖 수레 둘"이라고만 적혀 있다. 쪽지만으로는 수레가 어디로 가는지 알 수 없지만, 진흙 골목에서 장물 소문을 사고파는 정보통 핍이라면 그 행방을 알 것이다' },
         // The giver's report closes it (user 2026-12-03: 에드리아 asked for one, and the patrol ended at the fight; 589e836 had
         // swapped the 10/30 report for the fight).

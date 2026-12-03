@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { applyReply, type TurnContext } from '../app/_lib/game/turn';
-import { registerFor, type Register, NPC_LOOKS, withRealm, withSettled, renamePlaces, metNames, foundHere, routeFor, bestGear, growStats, heroFits, relationOf, spendStat, growthFields, playerPower, fightOdds, foeCombat, gmGoal, storyStatus, preparedGoal, offerableJobs, currentGoalOf, guideOf, personalStories, joinTemp, playerActs, dismissTemps, maxHpOf, refitHp, storyFoes, writerFoes, storyProgress, withStory, finalBoss, finaleQuest, bossPlace, foeLevel, defaultMapGenre, npcWhereabouts, goalPath, mapRoute, reachablePins, asideClue, questWeight, applyQuests, questsOf, checkDc, impactOf, fightEdge, storyFights, sellJunk, junkOf, rollOutcome, type Game, type Session, chaptersOpen, promptUpToAct, regionQuestsOf, bossOpen, storyPointsOf, alikeQuest, gritOf, maxManaOf, autoBattleStep, finisherOf, defeatCost, passedBy, joinNeed, withXp, beatNamed, blankQuote } from '../app/_lib/game/core';
+import { registerFor, type Register, NPC_LOOKS, withRealm, withSettled, renamePlaces, metNames, foundHere, routeFor, bestGear, growStats, heroFits, relationOf, spendStat, growthFields, playerPower, fightOdds, foeCombat, gmGoal, storyStatus, preparedGoal, offerableJobs, currentGoalOf, guideOf, personalStories, joinTemp, playerActs, dismissTemps, maxHpOf, refitHp, storyFoes, writerFoes, storyProgress, withStory, finalBoss, finaleQuest, bossPlace, foeLevel, defaultMapGenre, npcWhereabouts, goalPath, mapRoute, reachablePins, asideClue, questWeight, applyQuests, questsOf, checkDc, impactOf, fightEdge, storyFights, sellJunk, junkOf, rollOutcome, type Game, type Session, chaptersOpen, promptUpToAct, regionQuestsOf, bossOpen, storyPointsOf, alikeQuest, gritOf, maxManaOf, autoBattleStep, finisherOf, defeatCost, passedBy, joinNeed, withXp, beatNamed, blankQuote, searchHere } from '../app/_lib/game/core';
 import { knownName } from '../app/api/gm/_lib/speech';
 import { takeSettled, splitTail } from '../app/api/gm/_lib/parse';
 import { alignEngineRules, DEATH_RULE } from '../app/_lib/engine-rules';
@@ -1194,4 +1194,21 @@ test('a fight shows from its start the HP it fights with', () => {
   assert.ok(shown.enemyMaxHp > stats.hp, 'gear is in the first number');
   assert.equal(fought.enemyMaxHp, shown.enemyMaxHp, 'the scene coming back does not change it');
   assert.equal(fought.enemyHp, shown.enemyHp);
+});
+
+// 0wxcoq1ef, 2026-12-03: the 장물 단속 창고 search was never marked (named nowhere, unlike a fight's line), and the talk that
+// took the patrol opened it a second time as its own words "장물 거래 조사하기".
+test('a search waiting here is named to the writer; a talk job in its own words is the giver\'s open goal', () => {
+  const q = '견습 순찰로 진흙 골목의 장물 거래 단속하기';
+  const here: Session = JSON.parse(renamePlaces(readFileSync(path.join(root, 'tests', 'fixtures', 'patrol-mudlane.json'), 'utf8')));
+  const g = gameOf(here.gameId), line = goalPath(g, q, here)[0];
+  assert.deepEqual(searchHere(g, here), [line], 'the 창고 line, worded as in goalPath');
+  assert.equal(beatNamed(g, here, line)?.do, 'search', 'and read back as the search when the writer marks it');
+  assert.deepEqual(searchHere(g, { ...here, delivered: [...(here.delivered || []), '진흙 골목 그림자 손 창고에서 밀수된 무기 더미가 나오고, 그 속에 잿빛 갈매기 문장이 새겨진 낡은 기사검이 섞여 있다. 창고를 지키던 카시아는 사레타에서 온 배에서 넘겨받았다고'] }), [], 'a save that told the longer line has it told');
+  const t: { session: Session; data: Record<string, unknown>; message: string } = JSON.parse(renamePlaces(readFileSync(path.join(root, 'tests', 'fixtures', 'patrol-taken.json'), 'utf8')));
+  assert.equal(t.data.task, '장물 거래 조사하기');
+  const after = applyReply(g, structuredClone(t.session), structuredClone(t.data), t.message).session;
+  assert.deepEqual(questsOf(after), [q], 'one patrol goal, not two');
+  const other = applyReply(g, structuredClone(t.session), { ...structuredClone(t.data), task: '' }, t.message).session;
+  assert.deepEqual(questsOf(other), [q]);
 });
