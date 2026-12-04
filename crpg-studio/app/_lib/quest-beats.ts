@@ -17,7 +17,9 @@ export type Beat =
   // with: the cast members the step puts at its place (카시아 in the 진흙 골목 store): they are there while it waits.
   | { do: 'defeat'; foe: string; at?: string[]; then: string; lose?: string; with?: string[] }
   | { do: 'reach'; at: string[]; then: string; with?: string[] }
-  | { do: 'search'; at: string[]; then: string; with?: string[] }
+  // seal: the share of the final boss's health its ritual takes off once this line is done (sealCut); a story with seal lines
+  // has its boss come out only after all of them (bossWaits).
+  | { do: 'search'; at: string[]; then: string; with?: string[]; seal?: number }
   | { do: 'choose'; options: string[]; then: string };
 
 // What the player has to do next, in words for the GM and the quest log.

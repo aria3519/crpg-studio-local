@@ -9,6 +9,8 @@ const git = (cmd: string) => { try { return execSync(`git ${cmd}`, { encoding: '
 const subject = git('log -1 --format=%s').slice(0, 120) || '?';
 const notes = git('log -3 --format=%s%x1f%b%x1e').split('\x1e').map(c => c.trim()).filter(Boolean)
   .map(c => { const [s, b = ''] = c.split('\x1f'); return [s, ...b.split('\n').filter(l => l.startsWith('- ')).map(l => l.slice(2).trim())].join('\t'); }).join('\n');
-const build = `${subject}${git('status --porcelain') ? ' +수정' : ''} · ${new Date().toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' })}`;
+// Computed once and handed on through the env: Next reads this file again for the browser build, and a second clock
+// reading made the page and the server disagree, so the "새 버전" prompt never went away (2026-12-03).
+const build = process.env.BUILD_LABEL ||= `${subject}${git('status --porcelain') ? ' +수정' : ''} · ${new Date().toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' })}`;
 const config = { distDir: process.env.NEXT_DIST_DIR || '.next', env: { BUILD_LABEL: build, BUILD_NOTES: notes }, experimental: { middlewareClientMaxBodySize: '64mb' } };
 export default config;

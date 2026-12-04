@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { applyReply, type TurnContext } from '../app/_lib/game/turn';
-import { makeSession, registerFor, type Register, NPC_LOOKS, withRealm, withSettled, renamePlaces, metNames, foundHere, routeFor, bestGear, growStats, heroFits, relationOf, spendStat, growthFields, playerPower, fightOdds, foeCombat, gmGoal, storyStatus, preparedGoal, offerableJobs, currentGoalOf, guideOf, personalStories, joinTemp, playerActs, dismissTemps, maxHpOf, refitHp, storyFoes, writerFoes, storyProgress, withStory, finalBoss, finaleQuest, bossPlace, foeLevel, defaultMapGenre, npcWhereabouts, goalPath, mapRoute, reachablePins, asideClue, questWeight, applyQuests, questsOf, checkDc, impactOf, fightEdge, storyFights, sellJunk, junkOf, rollOutcome, type Game, type Session, chaptersOpen, promptUpToAct, regionQuestsOf, bossOpen, storyPointsOf, alikeQuest, gritOf, maxManaOf, autoBattleStep, finisherOf, defeatCost, passedBy, joinNeed, withXp, beatNamed, blankQuote, searchHere } from '../app/_lib/game/core';
+import { makeSession, joinedCompanions, sealCut, bossWaits, registerFor, type Register, NPC_LOOKS, withRealm, withSettled, renamePlaces, metNames, foundHere, routeFor, bestGear, growStats, heroFits, relationOf, spendStat, growthFields, playerPower, fightOdds, foeCombat, gmGoal, storyStatus, preparedGoal, offerableJobs, currentGoalOf, guideOf, personalStories, joinTemp, playerActs, dismissTemps, maxHpOf, refitHp, storyFoes, writerFoes, storyProgress, withStory, finalBoss, finaleQuest, bossPlace, foeLevel, defaultMapGenre, npcWhereabouts, goalPath, mapRoute, reachablePins, asideClue, questWeight, applyQuests, questsOf, checkDc, impactOf, fightEdge, storyFights, sellJunk, junkOf, rollOutcome, type Game, type Session, chaptersOpen, promptUpToAct, regionQuestsOf, bossOpen, storyPointsOf, alikeQuest, gritOf, maxManaOf, autoBattleStep, finisherOf, defeatCost, passedBy, joinNeed, withXp, beatNamed, blankQuote, searchHere } from '../app/_lib/game/core';
 import { knownName } from '../app/api/gm/_lib/speech';
 import { takeSettled, splitTail } from '../app/api/gm/_lib/parse';
 import { alignEngineRules, DEATH_RULE } from '../app/_lib/engine-rules';
@@ -218,6 +218,8 @@ test('a finished goal brings the hero up to the story level', () => {
 // Any finished goal moves the bar; the boss's story line (the old main story) carries 80% of it and, once done, opens the way
 // to the final boss at once, at whatever percent: the player goes now or grows first (user 2026-11-20).
 const doneLines = (qs: string[]) => qs.map(q => `시스템: 목표 완료 — ${q}`);
+// The 봉인 의식 lines done: the final boss comes out only after them (user 2026-12-04).
+const sealsDone = (g: Game) => mainChain(g)!.flatMap(st => st.beats).flatMap(b => b.do === 'search' && b.seal ? [b.then] : []);
 test('the boss story line opens the final boss; other goals fill the bar', () => {
   const t0 = turns.find(x => x.name.includes('다이어울프'))!, g = gameOf(t0.gameId), s = structuredClone(t0.session);
   const side = withStory(g, s, ['동네 꼬마의 잃어버린 고양이 찾기']);
@@ -239,7 +241,8 @@ test('the boss story line opens the final boss; other goals fill the bar', () =>
   assert.ok(!(late.quests || []).some(q => alikeQuest(q, mainChain(g)!.slice(-1)[0].q)), 'the boss step came as a second goal beside the finale');
   assert.ok(!storyFoes(g, late).now.includes(finalBoss(g)!), 'the final boss came to the player away from its place');
   const lair = (g.maps || []).flatMap(m => m.pins.map(p => ({ mapId: m.id, pinId: p.id, name: p.name }))).find(p => p.name === bossPlace(g))!;
-  const there = { ...late, mapId: lair.mapId, pinId: lair.pinId, scenePlace: undefined };
+  const there = { ...late, mapId: lair.mapId, pinId: lair.pinId, scenePlace: undefined, delivered: [...(late.delivered || []), ...sealsDone(g)] };
+  assert.ok(!storyFoes(g, { ...there, delivered: late.delivered }).now.includes(finalBoss(g)!), 'the final boss came out before the ritual');
   assert.ok(storyFoes(g, there).now.includes(finalBoss(g)!), 'the finale goal fights the final boss');
   assert.ok(writerFoes(g, there).some(f => f.name === finalBoss(g)), 'the writer may bring the final boss at its place');
   assert.ok(!storyFoes(g, { ...there, storyPoints: total, log: s.log }).now.includes(finalBoss(g)!), '100% by side goals opened the boss');
@@ -261,7 +264,7 @@ test('the final boss waits at its place once its story line is done', () => {
   assert.equal(place, '가라앉은 등대');
   assert.equal(bossPlace({ ...g, wizardMain: '붉은 그릇' } as Game), '마탑 본부');
   assert.equal(bossPlace({ ...g, wizardMain: '바다 건너온 용병' } as Game), '회색 탑 폐허');
-  assert.ok(finaleQuest(g)!.startsWith(place) && goalPath(g, finaleQuest(g)!)[0].startsWith(place), 'the finale goal names the place');
+  assert.ok(finaleQuest(g)!.startsWith(place) && goalPath(g, finaleQuest(g)!).some(l => l.startsWith(place)), 'the finale goal names the place');
   const line = mainChain(g)!.slice(0, -1);
   const turn = (sess: Session) => run({ ...t0, session: { ...sess, log: [...sess.log, ...doneLines(line.map(st => st.q))], quests: ['떠돌이 상인 호위하기'] }, data: { ...t0.data, ambush: '', completedQuests: ['떠돌이 상인 호위하기'] } });
   const away = turn(s0);
@@ -269,7 +272,7 @@ test('the final boss waits at its place once its story line is done', () => {
   const pin = (g.maps || []).flatMap(m => m.pins.map(p => ({ mapId: m.id, pinId: p.id, name: p.name }))).find(p => p.name === place)!;
   const at = { ...s0, mapId: pin.mapId, pinId: pin.pinId, scenePlace: undefined };
   assert.equal(turn(at).session.threat?.npc, undefined, 'the game brought the boss out by itself on arrival');
-  const done = { ...at, log: [...at.log, ...doneLines(line.map(st => st.q))], quests: [] as string[] };
+  const done = { ...at, log: [...at.log, ...doneLines(line.map(st => st.q))], quests: [] as string[], delivered: [...(at.delivered || []), ...sealsDone(g)] };
   assert.equal(storyFights(g, done)[0]?.foe, finalBoss(g), 'the scene is told the boss waits here');
   const there = run({ ...t0, session: done, data: { ...t0.data, ambush: finalBoss(g)!, completedQuests: [] } });
   assert.equal(there.session.threat?.npc, finalBoss(g));
@@ -1266,4 +1269,32 @@ test('a search waiting here is named to the writer; a talk job in its own words 
   assert.equal(data.task, q, 'and the talk sets off on that goal (the page keeps data.task as the hidden task)');
   const other = applyReply(g, structuredClone(t.session), { ...structuredClone(t.data), task: '' }, t.message).session;
   assert.deepEqual(questsOf(other), [q]);
+});
+
+test("a companion joins at the hero's level, or keeps a higher one", () => {
+  const s = { ...structuredClone(turns[0].session), level: 84, companions: { 바레나: { level: 20, xp: 5 }, 에드리아: { level: 90, xp: 0 } } } as Session;
+  assert.deepEqual(joinedCompanions(s, '바레나').바레나, { level: 84, xp: 5 }, 'an old companion record is lifted to the hero');
+  assert.equal(joinedCompanions(s, '에드리아').에드리아.level, 90, 'a higher one stays');
+  assert.equal(joinedCompanions({ ...s, companions: {} }, '핍').핍.level, 84, "a new one starts at the hero's level");
+});
+
+// The 봉인 의식 (user 2026-12-04): the 의식문 and the altar oath each take 20% off the final boss, kept in the story record, and
+// the boss comes out at its place only once both are done.
+test('the sealing ritual weakens the final boss and comes before it', () => {
+  const g = { ...games[0], wizardMain: '잿빛 문장의 기사' } as Game, chain = mainChain(g)!, boss = finalBoss(g)!;
+  const seals = chain.flatMap(st => st.beats).filter(b => b.do === 'search' && b.seal).map(b => b.then);
+  assert.equal(seals.length, 2);
+  const map = g.maps!.find(m => m.pins.some(p => p.name === bossPlace(g)))!, pin = map.pins.find(p => p.name === bossPlace(g))!;
+  const at = { ...structuredClone(turns[0].session), mapId: map.id, pinId: pin.id, scenePlace: undefined, lastCheck: null, bossEdge: 0,
+    log: chain.slice(0, -1).map(st => `시스템: 목표 완료 — ${st.q}`) } as Session;
+  const with_ = (d: string[]) => ({ ...at, delivered: d });
+  assert.equal(bossWaits(g, with_([seals[0]])), false, 'before the altar oath the boss is not there');
+  assert.equal(bossWaits(g, with_(seals)), true);
+  assert.equal(sealCut(g, with_([seals[0]])), 0.2);
+  // The finale goal is named by the game, not by its step: the writer's mark for the altar line is still taken (Howard Lee test).
+  const goal = { ...with_([seals[0]]), quests: [finaleQuest(g)!], focus: finaleQuest(g)! };
+  assert.equal(beatNamed(g, goal, `해신의 섬에서 살펴보기 → ${seals[1]}`)?.then, seals[1]);
+  assert.ok(goalPath(g, finaleQuest(g)!, goal)[0].includes(seals[1]), 'the writer is shown the altar line');
+  assert.equal(Math.round(fightEdge(g, with_(seals), boss).openCut * 100), 40);
+  assert.equal(Math.round(fightEdge(g, { ...with_(seals), bossEdge: 3 }, boss).openCut * 100), 60, 'with the boss rolls, at most 60%');
 });

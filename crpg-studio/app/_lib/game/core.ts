@@ -374,7 +374,7 @@ export type DirectorNotes = { fixes: string[]; upTo: number; at: number; hooks?:
 // choiceDest: where each action on offer goes, as the bookkeeper read it ('' stays); the game moves by it (page.tsx routeOf).
 // choiceTalk: who each action on offer speaks to, as the bookkeeper read it ('' nobody); the play screen opens that talk.
 // choiceFight: who each action on offer attacks ('' nobody), as the bookkeeper read it; the play screen opens that fight.
-export type Session = { settled?: string[]; npcSeen?: Record<string, string>; choiceDest?: Record<string, string>; choiceTalk?: Record<string, string>; choiceFight?: Record<string, string>; task?: { text: string; at: number }; delivered?: string[]; beatNotes?: Record<string, string>; newsSent?: string[]; statPoints?: number; talkTask?: string; likedAt?: Record<string, number>; tempSince?: Record<string, number>; tempPending?: { npc: string; goal: string }; talkJoin?: boolean; tempParty?: Record<string, string>; echoes?: { text: string; at: number }[]; bossEdge?: number; placeArrive?: Record<string, string>; shownNext?: string[]; storyPoints?: number; bossDown?: boolean; storyNpcs?: { goal: string; names: string[] }; runId?: string; typed?: boolean; talkNext?: string; talkChoices?: string[]; talkPurpose?: { npc: string; action: string; sought?: boolean }; heroRegister?: Record<string, { first: Register; now: Register }>; termsSaid?: boolean; storyPlan?: string; focus?: string; focusAt?: number; placeSeedsV?: number; placeSeeds?: Record<string, string>; npcCards?: Record<string, string>; directorNotes?: DirectorNotes; metNpcs?: string[]; clashed?: Record<string, number>; talkEnded?: boolean; talkAccept?: string; mana?: number; recentFoes?: string[]; scenePlace?: string; lastEventXp?: number; revivals?: number; rewind?: Session; savePoint?: boolean; itemInfo?: Record<string, ItemInfo>; equipped?: Equipped; lastInterference?: number; training?: Record<string, number>; threat?: Threat;  dead?: boolean /* saves from before 2026-11-23 only: they wake at HP 1 on load */; memory?: StoryMemory; npcVoices?: Record<string, string>; npcNotes?: Record<string, string>; quests?: string[]; questGivers?: Record<string, string>;  npcCombat?: Record<string, { hp: number; dc: number; damage: number; power?: number }>; level?: number; xp?: number; npcPower?: Record<string, number>; companions?: Record<string, { level: number; xp: number }>; reputation?: number; party?: string[];currentGoal?: string; goalCompleted?: boolean; relationships?: Relationship[]; suggestedActions?: string[]; pendingCheck?: DiceCheck | null; lastCheck?: DiceResult | null; characterValues?: Record<string,string>; characterEquipment?: Record<string,string>; characterGold?: number; mapId?: string; pinId?: string; gameId: string; x: number; y: number; hp: number; roll: number | null; log: string[]; inventory?: string[]; flags?: string[]; triggeredEvents?: string[]; activeImageKey?: string; sceneNpcs?: string[]; handledNpcs?: string[]; mode?: 'talk' | 'combat'; talkNpc?: string; combat?: CombatState | null; travel?: {mapId:string; destinationId:string; remaining:number; total:number} };
+export type Session = { settled?: string[]; npcSeen?: Record<string, string>; choiceDest?: Record<string, string>; choiceTalk?: Record<string, string>; choiceFight?: Record<string, string>; task?: { text: string; at: number }; delivered?: string[]; beatNotes?: Record<string, string>; newsSent?: string[]; statPoints?: number; talkTask?: string; likedAt?: Record<string, number>; tempSince?: Record<string, number>; tempPending?: { npc: string; goal: string }; talkJoin?: boolean; tempParty?: Record<string, string>; echoes?: { text: string; at: number }[]; bossEdge?: number; growing?: boolean; placeArrive?: Record<string, string>; shownNext?: string[]; storyPoints?: number; bossDown?: boolean; storyNpcs?: { goal: string; names: string[] }; runId?: string; typed?: boolean; talkNext?: string; talkChoices?: string[]; talkPurpose?: { npc: string; action: string; sought?: boolean }; heroRegister?: Record<string, { first: Register; now: Register }>; termsSaid?: boolean; storyPlan?: string; focus?: string; focusAt?: number; placeSeedsV?: number; placeSeeds?: Record<string, string>; npcCards?: Record<string, string>; directorNotes?: DirectorNotes; metNpcs?: string[]; clashed?: Record<string, number>; talkEnded?: boolean; talkAccept?: string; mana?: number; recentFoes?: string[]; scenePlace?: string; lastEventXp?: number; revivals?: number; rewind?: Session; savePoint?: boolean; itemInfo?: Record<string, ItemInfo>; equipped?: Equipped; lastInterference?: number; training?: Record<string, number>; threat?: Threat;  dead?: boolean /* saves from before 2026-11-23 only: they wake at HP 1 on load */; memory?: StoryMemory; npcVoices?: Record<string, string>; npcNotes?: Record<string, string>; quests?: string[]; questGivers?: Record<string, string>;  npcCombat?: Record<string, { hp: number; dc: number; damage: number; power?: number }>; level?: number; xp?: number; npcPower?: Record<string, number>; companions?: Record<string, { level: number; xp: number }>; reputation?: number; party?: string[];currentGoal?: string; goalCompleted?: boolean; relationships?: Relationship[]; suggestedActions?: string[]; pendingCheck?: DiceCheck | null; lastCheck?: DiceResult | null; characterValues?: Record<string,string>; characterEquipment?: Record<string,string>; characterGold?: number; mapId?: string; pinId?: string; gameId: string; x: number; y: number; hp: number; roll: number | null; log: string[]; inventory?: string[]; flags?: string[]; triggeredEvents?: string[]; activeImageKey?: string; sceneNpcs?: string[]; handledNpcs?: string[]; mode?: 'talk' | 'combat'; talkNpc?: string; combat?: CombatState | null; travel?: {mapId:string; destinationId:string; remaining:number; total:number} };
 export type View = 'library' | 'edit' | 'play';
 export type Tab = 'prompt' | 'map' | 'assets' | 'settings' | 'register';
 export const initial: Game = { characterConfig: defaultCharacterConfig(), showHpBar: true, showEquipment: true, showDice: true, startingEquipment: '낡은 검, 가죽 갑옷, 회복 물약', playMode: 'single', minPlayers: 2, maxPlayers: 4, id: 'sample', name: '잊혀진 던전', description: '고대 유적을 탐험하는 판타지 TRPG', world: '고대 왕국의 유적이 발견되었다. 플레이어는 유적을 탐험하는 모험가다.', rules: 'D20 판정. 10 이상 보통 성공, 15 이상 어려운 성공. 같은 맵 안에서는 장소를 자유롭게 선택하고 다른 맵으로는 포탈을 통해 이동한다. 전투 및 아이템 사용은 추후 규칙 모듈로 확장.', gm: '몰입감 있는 한국어 판타지 TRPG GM. 플레이어의 행동을 임의로 확정하지 말고 결과를 설명한다.', hp: 100, size: 7, created: 0, prompt: '고대 왕국의 유적이 발견되었다. 플레이어는 유적을 탐험하는 모험가다.\nD20 판정을 사용한다.\nGM은 플레이어의 행동을 임의로 확정하지 않는다.', assets: [], imageRows: [], imageColumns: [], imageCells: [], mapImage: '', registrationDescription: '', genre: 'RPG / 탐험', gameType: 'RPG / 탐험', cooperation: '협동', progression: '턴제', playTime: '장기 캠페인', hashtags: [], audience: '전체 이용가' };
@@ -509,8 +509,10 @@ export const questsOf = (s: Session): string[] => s.quests ?? (s.currentGoal?.tr
 // requiring a foe's name in it (2026-11-17) let nobody join for tracking, searching or guiding, which is most of what people offer.
 export const joinTemp = (s: Session, npc: string, goal: string, line = `시스템: ${npc}${josa(npc, "이")} 이번 일에 임시로 동행합니다.`): Session => (s.party || []).includes(npc) || (s.party || []).length >= PARTY_LIMIT ? s : {
   ...s, party: [...(s.party || []), npc], tempParty: { ...(s.tempParty || {}), [npc]: goal }, tempSince: { ...(s.tempSince || {}), [npc]: playerActs(s) },
-  companions: s.companions?.[npc] ? s.companions : { ...(s.companions || {}), [npc]: { level: npcLevel(s, npc) || 3, xp: 0 } },
+  companions: joinedCompanions(s, npc),
   log: [...s.log, line] };
+// A companion joins at the hero's level, or keeps a higher one it already has (user 2026-12-04: 동료 합류는 주인공 레벨에 맞춰).
+export const joinedCompanions = (s: Session, npc: string) => ({ ...(s.companions || {}), [npc]: { level: Math.max(s.companions?.[npc]?.level ?? npcLevel(s, npc) ?? 3, s.level || 1), xp: s.companions?.[npc]?.xp ?? 0 } });
 // A place's guide is always in that place's sketch, so the story brings them in as it goes (after the wolves, 넬 by the tracks);
 // if the player agrees in a talk they come along like anyone else, for the job the talk settled (joinTemp, dismissTemps).
 export const GUIDES: Record<string, string> = { 그림우드: '넬' };
@@ -613,10 +615,15 @@ export const foundHere = (g: Game, s: Session) => { const where = regionWhere(g,
 export const searchHere = (g: Game, s: Session) => { const where = regionWhere(g, s); return [...new Set(questsOf(s).flatMap(q => (stepOf(g, q)?.beats || []).filter(b => b.do === 'search' && b.at.some(w => where.includes(w)) && !wasTold(s.delivered, b.then)).map(b => `${beatGoal(b)} → ${b.then}`)))]; };
 // The step that follows a goal in its own story (the main chain or a region story).
 const nextStepOf = (g: Game, q: string) => { for (const steps of [mainChain(g) || [], ...regionQuestsOf(g).map(r => r.steps)]) { const i = steps.findIndex(x => alikeQuest(x.q, q)); if (i >= 0) return steps[i + 1]; } return undefined; };
+// The finale goal's lines before the boss fight (the 봉인 의식): the goal is named by the game (finaleQuest), not by a step's
+// title, so stepOf misses them; goalPath shows them and beatNamed takes the writer's [단계 완료] for them.
+const finaleLines = (g: Game, q: string): Beat[] => { const b = lastBeat(g), last = (mainChain(g) || []).slice(-1)[0]?.beats || []; return b && alikeQuest(finaleQuest(g) || '', q) ? last.slice(0, Math.max(0, last.indexOf(b))) : []; };
 export const goalPath = (g: Game, q: string, s?: Session): string[] => {
   const b = lastBeat(g), place = bossPlace(g);
-  // The finale's path: go to where the boss waits, then fight it (user: "자연스럽게 최종 보스 위치로 가게").
-  if (b?.do === 'defeat' && place && alikeQuest(finaleQuest(g) || '', q)) return [`${place}에서 ${b.foe}${josa(b.foe, '이')} 기다린다`, b.then];
+  const line = (x: Beat) => s && wasTold(s.delivered, x.then) ? `이미 일어남: ${s.beatNotes?.[x.then] || x.then}` : `${beatGoal(x)} → ${x.then}${x.do === 'defeat' && x.lose ? ` (지면: ${x.lose})` : ''}`;
+  // The finale's path: its lines before the fight (the 봉인 의식 at the altar: left out, the writer had the hero swear there
+  // with no line to mark it on, Howard Lee 2026-12-04), then go to where the boss waits and fight it (user: "자연스럽게 최종 보스 위치로 가게").
+  if (b?.do === 'defeat' && place && alikeQuest(finaleQuest(g) || '', q)) { return [...finaleLines(g, q).map(line), `${place}에서 ${b.foe}${josa(b.foe, '이')} 기다린다`, b.then]; }
   const beats = stepOf(g, q)?.beats || [];
   // Done beats go as what already happened (so they are not asked for again, 에드리아's 지원서 three times); the rest keep
   // where and what (without it the writer had the hero mark the wolf site for 에드리아 instead of going back to report).
@@ -624,7 +631,7 @@ export const goalPath = (g: Game, q: string, s?: Session): string[] => {
   // search played out another way, was never marked, and its fight never reached the writer for 70 turns). A beat that went
   // another way shows what the writer said happened ([단계 완료: 줄 | 실제로는: …], beatNotes).
   // A duel with its own losing way (바레나) shows both, so the writer can tell which way it went (the game used to read the log).
-  return beats.map(b => s && wasTold(s.delivered, b.then) ? `이미 일어남: ${s.beatNotes?.[b.then] || b.then}` : `${beatGoal(b)} → ${b.then}${b.do === 'defeat' && b.lose ? ` (지면: ${b.lose})` : ''}`);
+  return beats.map(line);
 };
 // The current goal's next beat (undefined when all are done).
 const beatNow = (g: Game, s: Session) => { const goal = currentGoalOf(s), beats = stepOf(g, goal)?.beats || []; return { goal, beat: beats[beatsDone(beats, s.log, goalStart(s, goal), s.delivered)] }; };
@@ -728,7 +735,7 @@ export const placeHeading = (g: Game, s: Session, text: string) => {
 export const beatNamed = (g: Game, s: Session, said: string): Beat | undefined => {
   // As before ab2bf8a (G52, G72): a bare [단계 완료] is the current goal's next line; a line in other words is read as the one it names.
   const t = said.trim(), goals = [currentGoalOf(s), ...questsOf(s)].filter((q, i, a) => q && a.indexOf(q) === i);
-  const open = [...goals.flatMap(q => (stepOf(g, q)?.beats || []).filter(b => !wasTold(s.delivered, b.then))), ...aheadFights(g, s).map(x => x.b)];
+  const open = [...goals.flatMap(q => (stepOf(g, q)?.beats || finaleLines(g, q)).filter(b => !wasTold(s.delivered, b.then))), ...aheadFights(g, s).map(x => x.b)];
   // (the goal followed now, or the only open one)
   if (!t) return (stepOf(g, currentGoalOf(s) || (questsOf(s).length === 1 ? questsOf(s)[0] : ''))?.beats || []).find(b => !wasTold(s.delivered, b.then));
   const line = (b: Beat) => `${beatGoal(b)} → ${b.then}`;
@@ -819,7 +826,12 @@ export const gmGoal = (g: Game, s: Session) => {
 // done, not at 100% (user 2026-11-20): the player may go at once or grow first. Steps passed over count as passed (mainAt).
 export const bossOpen = (g: Game, s: Session) => { const chain = mainChain(g) || []; return chain.length > 1 && mainAt(chain, questsDone(s)) >= chain.length - 2; };
 // The final boss comes out once its way is open and the player is at its place; before that it isn't there yet.
-export const bossWaits = (g: Game, s: Session) => { const place = bossPlace(g); return !!finalBoss(g) && !!place && bossOpen(g, s) && regionWhere(g, s).includes(place); };
+// A story with a ritual (seal lines) has the boss come out only once the ritual is done (user 2026-12-04: not set on at once).
+export const bossWaits = (g: Game, s: Session) => { const place = bossPlace(g); return !!finalBoss(g) && !!place && bossOpen(g, s) && sealLines(g).every(b => wasTold(s.delivered, b.then)) && regionWhere(g, s).includes(place); };
+const sealLines = (g: Game) => (mainChain(g) || []).flatMap(st => st.beats).flatMap(b => b.do === 'search' && b.seal ? [b] : []);
+// The share of the final boss's health the ritual lines done take off (봉인 의식, user 2026-12-04). Kept in the story record
+// (delivered), so a defeat that goes back to the save point after the ritual keeps it, unlike the dice's bossEdge.
+export const sealCut = (g: Game, s: Session) => sealLines(g).reduce((n, b) => n + (wasTold(s.delivered, b.then) ? b.seal || 0 : 0), 0);
 // Foes the story sets: the current goal's (a region story's 'defeat' steps) are fought as written. The final boss stays
 // off stage until progress hits 100% and the player reaches its place. Act bosses are whatever the story calls for, at a fair level (writerFoes).
 export const storyFoes = (g: Game, s: Session) => {
@@ -1499,6 +1511,25 @@ export const foeCombat = (t: { npc: string; monster: boolean; level?: number }, 
 // How the fight leans: rounds the foe needs to fell the player over rounds the player needs (>1 favors the player).
 // The 전투력 shown before a fight is the status bar's (user 2026-11-23: one number for "나", 267 on the bar was 237 on the
 // card); both sides stand on one ladder (heroRung), so the stronger one mostly wins.
+// The 권장 전투력 shown for the final boss (tester 2026-12-04): without a ritual, the 전투력 it is set against (finaleScale: the Lv.100 hero wins half).
+// With a 봉인 의식 in the story, the 전투력 even with the boss once the whole ritual is done (its 전투력 then; user 2026-12-04:
+// 의식했을 때 기준 투력을 권장으로); the dice's bossEdge is not counted on.
+export const bossReady = (g: Game) => {
+  const name = finalBoss(g), foe = name ? findFoe(defaultMapGenre(g), name) : undefined, full = sealLines(g).reduce((n, b) => n + (b.seal || 0), 0), hero = ladderHero(g, MAX_LEVEL);
+  if (!foe || !full) return playerPower(g, hero);
+  const c = foeCombat({ npc: foe.name, monster: true }, foe.power, foeLevel(g, hero, foe), !!foe.boss, g);
+  return foePower(g, { ...c, enemyMaxHp: Math.max(1, Math.round(c.enemyMaxHp * (1 - full))) });
+};
+// The final boss as it would fight the hero now (the threat card's numbers).
+// Short of the 권장 전투력, the final boss's place is shut, the goal is growing first (growing) and the card says 아직 이릅니다;
+// at it or above, all open (user 2026-12-04: 권장 전투력이 몇인지 알려주고 그 이상부터 갈 수 있다).
+export const bossShort = (g: Game, s: Session) => playerPower(g, s) < bossReady(g);
+export const growGoal = (g: Game) => `힘을 기른다 (권장 전투력 ${formatPower(bossReady(g))})`;
+export const goalShown = (g: Game, s: Session) => s.growing ? growGoal(g) : currentGoalOf(s);
+// Fewer runs than the card (a rough 승률 is enough for the writer, and it runs every scene: 800 runs took 0.7s).
+// The final boss as fought: what the ritual and the boss rolls took off (fightEdge) already gone from its health.
+export const sealed = (g: Game, s: Session, c: CombatState): CombatState => { const cut = c.npc === finalBoss(g) ? fightEdge(g, { ...s, lastCheck: null }, c.npc).openCut : 0; return cut ? { ...c, enemyMaxHp: Math.max(1, Math.round(c.enemyMaxHp * (1 - cut))), enemyHp: Math.max(1, Math.round(c.enemyMaxHp * (1 - cut))) } : c; };
+export const bossOdds = (g: Game, s: Session, runs = 200) => { const name = finalBoss(g), foe = name ? findFoe(defaultMapGenre(g), name) : undefined; return foe ? { winRate: fightSim(g, s, sealed(g, s, foeCombat({ npc: foe.name, monster: true }, foe.power, foeLevel(g, s, foe), !!foe.boss, g)), runs).win, mine: playerPower(g, s) } : undefined; };
 export const fightOdds = (g: Game, s: Session, c: CombatState) => {
   const both = duel(g, s, c);
   const ratio = (s.hp / Math.max(0.01, both.foeNet)) / (c.enemyMaxHp / Math.max(0.01, both.heroNet));
@@ -1655,8 +1686,10 @@ export const autoBattleStep = (g: Game, s: Session): Session => {
 export const fightEdge = (g: Game, s: Session, foe: string): { openCut: number; hp: number; log: string[]; note: string } => {
   const c = s.lastCheck;
   // Rolls won earlier toward the final boss (impact 'boss') wear it down before the fight: 10% each, up to 30%.
-  const prepared = foe === finalBoss(g) && s.bossEdge ? Math.min(0.3, s.bossEdge * 0.1) : 0;
-  if (prepared) { const e = c ? fightEdge(g, { ...s, bossEdge: 0 }, foe) : { openCut: 0, hp: s.hp, log: [], note: '' }; return { ...e, openCut: Math.min(0.6, e.openCut + prepared), log: [`시스템: 앞서 해 둔 준비 — ${foe}의 체력 -${Math.round(prepared * 100)}%`, ...e.log], note: e.note + ` 주인공이 앞서 해 둔 준비로 ${foe}${josa(foe, '은')} 약해진 채 싸움을 시작합니다.` }; }
+  // The ritual's share (sealCut) comes on top; together at most 60%.
+  const prepared = foe === finalBoss(g) ? Math.min(0.6, sealCut(g, s) + Math.min(0.3, (s.bossEdge || 0) * 0.1)) : 0;
+  // The roll just before is read on its own: no boss rolls and no ritual lines (delivered: []), or this would loop.
+  if (prepared) { const e = c ? fightEdge(g, { ...s, bossEdge: 0, delivered: [] }, foe) : { openCut: 0, hp: s.hp, log: [], note: '' }; return { ...e, openCut: Math.min(0.6, e.openCut + prepared), log: [`시스템: ${sealCut(g, s) ? '봉인 의식' : '앞서 해 둔 준비'} — ${foe}의 체력 -${Math.round(prepared * 100)}%`, ...e.log], note: e.note + ` 주인공이 앞서 해 둔 준비로 ${foe}${josa(foe, '은')} 약해진 채 싸움을 시작합니다.` }; }
   // Only a roll whose impact the writer named 전투 opens the fight one way or the other (G31); a persuasion roll no longer does.
   if (!c || c.impact !== 'combat') return { openCut: 0, hp: s.hp, log: [], note: '' };
   if (c.success) {

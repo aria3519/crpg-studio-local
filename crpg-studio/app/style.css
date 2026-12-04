@@ -1431,6 +1431,8 @@ details[open]>summary .storyPreview{display:none}
 .threatOdds.oddsGood{background:#15803d}
 .threatOdds.oddsRisky{background:#c2410c}
 .threatOdds.oddsBad{background:#991b1b}
+.threatReady{display:block;margin-top:2px;font-size:13px;font-weight:700;color:#fde68a;text-shadow:0 1px 2px #000}
+.threatEarly{display:block;margin-top:4px;font-size:14px;font-weight:800;color:#fff;background:#991b1bcc;padding:2px 8px;border-radius:6px}
 .threatPower{display:block;margin-top:2px;font-size:15px;font-weight:800;color:#f87171;text-shadow:0 1px 2px #000}
 .characterStat{position:relative}
 .characterItems .itemChip .itemCount{font-size:11px;font-weight:800;opacity:.75}
@@ -1672,6 +1674,7 @@ details[open]>summary .storyPreview{display:none}
 .askItems{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;max-height:120px;overflow-y:auto;margin:8px 0 4px;padding:8px;list-style:none;border-radius:12px;background:rgba(0,0,0,.28)}
 .askItems li{padding:3px 10px;border-radius:999px;font-size:12.5px;font-weight:800;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14)}
 .askActions{display:grid;grid-template-columns:1fr 1.4fr;gap:10px;margin-top:16px}
+.askActions:has(> :only-child){grid-template-columns:1fr}
 .askActions button{font:inherit;font-size:15px;font-weight:900;padding:12px 10px;border:0;border-radius:14px;cursor:pointer;transition:transform .08s;word-break:keep-all}
 .askNo{background:linear-gradient(180deg,#5c5270,#3f3752);color:#e6deef;box-shadow:inset 0 -3px 0 rgba(0,0,0,.25),0 3px 0 #241f30}
 .askYes{background:linear-gradient(180deg,var(--toneHi),var(--tone));color:var(--toneInk);box-shadow:inset 0 -3px 0 rgba(0,0,0,.2),0 3px 0 var(--toneLo)}
