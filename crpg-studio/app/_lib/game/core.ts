@@ -509,7 +509,7 @@ export const questsOf = (s: Session): string[] => s.quests ?? (s.currentGoal?.tr
 // requiring a foe's name in it (2026-11-17) let nobody join for tracking, searching or guiding, which is most of what people offer.
 export const joinTemp = (s: Session, npc: string, goal: string, line = `시스템: ${npc}${josa(npc, "이")} 이번 일에 임시로 동행합니다.`): Session => (s.party || []).includes(npc) || (s.party || []).length >= PARTY_LIMIT ? s : {
   ...s, party: [...(s.party || []), npc], tempParty: { ...(s.tempParty || {}), [npc]: goal }, tempSince: { ...(s.tempSince || {}), [npc]: playerActs(s) },
-  companions: s.companions?.[npc] ? s.companions : { ...(s.companions || {}), [npc]: { level: npcLevel(s, npc) || 3, xp: 0 } },
+  companions: joinedCompanions(s, npc),
   log: [...s.log, line] };
 // A place's guide is always in that place's sketch, so the story brings them in as it goes (after the wolves, 넬 by the tracks);
 // if the player agrees in a talk they come along like anyone else, for the job the talk settled (joinTemp, dismissTemps).
@@ -1571,6 +1571,8 @@ export const AUTO_POTION_AT = 0.3;
 // At most POTION_LIMIT healing potions in the bag (user 2026-12-04): the shop sells no more, and ones the story or a drop
 // would add past it are left behind (capPotions keeps the first ones).
 export const POTION_LIMIT = 3;
+// A companion joins at the hero's level, or keeps a higher one it already has (user 2026-12-04: 합류 시 주인공 레벨로 맞춰).
+export const joinedCompanions = (s: Session, npc: string) => ({ ...(s.companions || {}), [npc]: { level: Math.max(s.companions?.[npc]?.level ?? npcLevel(s, npc) ?? 3, s.level || 1), xp: s.companions?.[npc]?.xp ?? 0 } });
 export const potionsIn = (inv: string[] | undefined, itemInfo?: Session['itemInfo']) => (inv || []).filter(n => healShareOf(n, infoOf(n, itemInfo)) > 0).length;
 export const capPotions = (inv: string[], itemInfo?: Session['itemInfo']) => { let n = 0; return inv.filter(x => healShareOf(x, infoOf(x, itemInfo)) <= 0 || ++n <= POTION_LIMIT); };
 // A foe's blow: FOE_LOW to FOE_LOW + FOE_SPREAD of its damage (average half, as before), FOE_CRIT times on a crit.

@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { applyReply, type TurnContext } from '../app/_lib/game/turn';
-import { makeSession, sealCut, bossWaits, registerFor, type Register, NPC_LOOKS, withRealm, withSettled, renamePlaces, metNames, foundHere, routeFor, bestGear, growStats, heroFits, relationOf, spendStat, growthFields, playerPower, fightOdds, foeCombat, gmGoal, storyStatus, preparedGoal, offerableJobs, currentGoalOf, guideOf, personalStories, joinTemp, playerActs, dismissTemps, maxHpOf, refitHp, storyFoes, writerFoes, storyProgress, withStory, finalBoss, finaleQuest, bossPlace, foeLevel, defaultMapGenre, npcWhereabouts, goalPath, mapRoute, reachablePins, asideClue, questWeight, applyQuests, questsOf, checkDc, impactOf, fightEdge, storyFights, sellJunk, junkOf, rollOutcome, type Game, type Session, chaptersOpen, promptUpToAct, regionQuestsOf, bossOpen, storyPointsOf, alikeQuest, gritOf, maxManaOf, autoBattleStep, finisherOf, defeatCost, passedBy, joinNeed, withXp, beatNamed, blankQuote, searchHere } from '../app/_lib/game/core';
+import { makeSession, joinedCompanions, sealCut, bossWaits, registerFor, type Register, NPC_LOOKS, withRealm, withSettled, renamePlaces, metNames, foundHere, routeFor, bestGear, growStats, heroFits, relationOf, spendStat, growthFields, playerPower, fightOdds, foeCombat, gmGoal, storyStatus, preparedGoal, offerableJobs, currentGoalOf, guideOf, personalStories, joinTemp, playerActs, dismissTemps, maxHpOf, refitHp, storyFoes, writerFoes, storyProgress, withStory, finalBoss, finaleQuest, bossPlace, foeLevel, defaultMapGenre, npcWhereabouts, goalPath, mapRoute, reachablePins, asideClue, questWeight, applyQuests, questsOf, checkDc, impactOf, fightEdge, storyFights, sellJunk, junkOf, rollOutcome, type Game, type Session, chaptersOpen, promptUpToAct, regionQuestsOf, bossOpen, storyPointsOf, alikeQuest, gritOf, maxManaOf, autoBattleStep, finisherOf, defeatCost, passedBy, joinNeed, withXp, beatNamed, blankQuote, searchHere } from '../app/_lib/game/core';
 import { knownName } from '../app/api/gm/_lib/speech';
 import { takeSettled, splitTail } from '../app/api/gm/_lib/parse';
 import { alignEngineRules, DEATH_RULE } from '../app/_lib/engine-rules';
@@ -1304,4 +1304,12 @@ test('the bag holds at most three potions', async () => {
   const g = games[0], s = { ...structuredClone(turns[0].session), mode: undefined, characterGold: 99999, inventory: ['회복 물약', '회복 물약', '회복 물약'] } as Session;
   assert.equal(buyFromShop(g, s, '회복 물약', { grade: 0, kind: 'item', desc: '' }, 10), undefined, 'a fourth potion was sold');
   assert.ok(buyFromShop(g, { ...s, inventory: ['회복 물약'] }, '회복 물약', { grade: 0, kind: 'item', desc: '' }, 10));
+});
+
+// A companion joins at the hero's level, or keeps a higher one (user 2026-12-04).
+test("a companion joins at the hero's level, or keeps a higher one", () => {
+  const s = { ...structuredClone(turns[0].session), level: 84, companions: { 바레나: { level: 20, xp: 5 }, 에드리아: { level: 90, xp: 0 } } } as Session;
+  assert.deepEqual(joinedCompanions(s, '바레나').바레나, { level: 84, xp: 5 }, 'an old companion record is lifted to the hero');
+  assert.equal(joinedCompanions(s, '에드리아').에드리아.level, 90, 'a higher one stays');
+  assert.equal(joinedCompanions({ ...s, companions: {} }, '핍').핍.level, 84, "a new one starts at the hero's level");
 });
