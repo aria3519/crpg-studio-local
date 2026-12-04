@@ -1313,3 +1313,12 @@ test("a companion joins at the hero's level, or keeps a higher one", () => {
   assert.equal(joinedCompanions(s, '에드리아').에드리아.level, 90, 'a higher one stays');
   assert.equal(joinedCompanions({ ...s, companions: {} }, '핍').핍.level, 84, "a new one starts at the hero's level");
 });
+
+// A companion fights like the ladder hero of its level (user 2026-12-04: 동료도 같은 기준으로); a Lv.84 ally added +384 at any level.
+test('a companion at the hero level adds real 전투력, more for a higher level', async () => {
+  const { ladderHero } = await import('../app/_lib/game/core');
+  const g = games[0], hero = ladderHero(g, 84), alone = playerPower(g, hero);
+  const withAlly = (level: number) => playerPower(g, { ...hero, party: ['동료'], companions: { 동료: { level, xp: 0 } } });
+  assert.ok(withAlly(84) > alone * 1.3, `Lv.84 ally: ${alone} -> ${withAlly(84)}`);
+  assert.ok(withAlly(84) > withAlly(40), 'a higher companion counts more');
+});

@@ -115,10 +115,3 @@ export const gainXp = (level: number, xp: number, gained: number) => {
   return { level: l, xp: x, levelsGained: l - start };
 };
 
-// A companion fights like a somewhat weaker player of its level: it lands about as often, for ~70% of the damage
-// (autoBattleStep rolls ceil(d(damage) * 0.7), so damage is twice the player's average hit).
-export const companionStats = (level: number) => {
-  const l = Math.max(1, Math.min(MAX_LEVEL, Math.round(level)));
-  const m = expectedMods(l), g = gradeForTier(tierOfLevel(l));
-  return { dc: 10 + m.attack, damage: Math.round(2 * (4.5 + m.attack + levelBonus(l).damage + BONUS.weapon.damage[g]) - 1) };
-};

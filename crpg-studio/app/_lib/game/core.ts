@@ -10,7 +10,7 @@ import { mainSections } from '../../api/prompt/_lib/reference-builder';
 import { isStaff, fitsHero, GRADE_LABELS, KIND_LABELS, SKILLS, infoOf, gearOf, bonusText, skillText, enemyGear, gradeForTier, dropChance, rollGrade, rollSkill, randomGearKind, gearName, POTIONS, healShareOf, enemySkill, enemySkillText, type EnemySkill, type Grade, type ItemInfo, type ItemKind, type Equipped } from '../items';
 import { foeTraits } from '../foe-traits';
 import { foesOf, findFoe, trophyOf, foeImage, isFoeName, isDangerous, pickEncounter, foeInText, type Foe } from '../monsters';
-import { POWER_TIERS, MAX_POWER, MAX_LEVEL, foeLevelRange, enemyStats, levelBonus, gainXp, xpToNext, earlyBoost, battleXp, questXp, deedXp, levelForTier, tierOfLevel, encounterLevel, companionStats, shopTop } from '../progression';
+import { POWER_TIERS, MAX_POWER, MAX_LEVEL, foeLevelRange, enemyStats, levelBonus, gainXp, xpToNext, earlyBoost, battleXp, questXp, deedXp, levelForTier, tierOfLevel, encounterLevel, shopTop } from '../progression';
 import { GEAR_TABLE } from '../gear-table';
 
 export type RuleItem = { name: string; detail: string; source: string };
@@ -1402,8 +1402,8 @@ const duel = (g: Game, s: Session, c: CombatState) => {
   const bleed = caster ? 0 : (own / Math.max(0.05, hitP)) * skill('bleed') / 100 * Math.min(1, 3 * hitP);
   const poison = Math.min(5, 3.5 * hitP) * blowAvg * skill('poison') / 100;
   const allies = (s.party || []).filter(n => n !== c.npc).reduce((n, ally) => {
-    const t = companionStats(npcLevel(s, ally) || 3), hit = 0.7 * (t.damage + 1) / 2 + 0.5;
-    return n + faces(roll => roll === 20 ? 2 * hit : roll !== 1 && roll + (t.dc - 10) >= c.enemyDc - 2 ? hit : 0);
+    const t = allyStats(g, npcLevel(s, ally) || 3), hit = (t.blow[0] + t.blow[1]) / 2, target = t.magic ? Math.round(c.enemyDc * MAGIC_RESIST) : c.enemyDc;
+    return n + faces(roll => roll >= t.critFrom ? 2 * hit : roll !== 1 && roll + t.aim >= target ? hit : 0);
   }, 0);
   const crit = foeSkill('keen') || 20, acc = c.enemyAtk ?? c.enemyDc - 10, dmg = c.enemyDamage * (FOE_LOW + FOE_SPREAD / 2);
   const foeBlows = faces(die => die >= crit ? FOE_CRIT * dmg : die !== 1 && die + acc >= st.dodge ? dmg : 0) * (1 + foeSkill('double') / 100);
@@ -1456,6 +1456,18 @@ export const ladderHero = (g: Game, lv: number): Session => {
   const worn = (['weapon', 'armor', 'accessory'] as const).flatMap(kind => { const rows = GEAR_TABLE.fantasy.filter(r => r[1] === kind && r[2] === grade && fits(r[0], kind)); return rows.length ? [rows[Math.floor(rows.length / 2)]] : []; });
   const s = { ...grown, party: [], inventory: worn.map(r => r[0]), equipped: { ...(grown.equipped || {}), ...Object.fromEntries(worn.map(r => [r[1], r[0]])) }, itemInfo: { ...(grown.itemInfo || {}), ...Object.fromEntries(worn.map(r => [r[0], { grade: r[2], kind: r[1] }])) } };
   return { ...s, hp: maxHpOf(g, s) };
+};
+// A companion fights like the ladder hero of its level, the shop's gear of its grade on (user 2026-12-04: 동료도 같은 기준으로):
+// it used to aim by level alone with no crit range, so past ~12 levels below a foe only a 20 landed (a Lv.84 ally hit the
+// 고룡 5% of the time and added +384 전투력 at any level).
+const allyCache = new Map<string, { aim: number; blow: [number, number]; critFrom: number; magic: boolean }>();
+export const allyStats = (g: Game, level: number) => {
+  const key = JSON.stringify([g.id, g.wizardStart, level]), hit = allyCache.get(key);
+  if (hit) return hit;
+  const st = combatStatsOf(g, ladderHero(g, level)), magic = st.gear.caster && st.maxMana > 0;
+  const t = { aim: magic ? st.spellHit : st.hit, blow: magic ? st.spell : st.blow, critFrom: st.critFrom, magic };
+  allyCache.set(key, t);
+  return t;
 };
 // Where a decreasing f crosses 0 between whole numbers lo..hi, read between the two rungs it falls between.
 const crossing = (f: (n: number) => number, lo: number, hi: number) => {
@@ -1544,7 +1556,7 @@ const simCache = new Map<string, { win: number; loss: number; heroRound: number;
 // 800 runs: at 150 one 73% fight read anywhere from 71% to 77%, across the 75% line between 위험 and 승산 있음.
 export const fightSim = (g: Game, s: Session, c: CombatState, runs = 800) => {
   // The whole fight in the key: without the foe's own numbers a boss and an ordinary foe of one level shared one result (85% / 46%).
-  const key = JSON.stringify([c, s.hp, s.mana, s.level, s.equipped, s.itemInfo, s.characterValues, s.party, g.wizardStart, runs]), hit = simCache.get(key);
+  const key = JSON.stringify([c, s.hp, s.mana, s.level, s.equipped, s.itemInfo, s.characterValues, s.party, (s.party || []).map(n => npcLevel(s, n)), g.wizardStart, runs]), hit = simCache.get(key);
   if (hit) return hit;
   let wins = 0, lost = 0, dealt = 0, taken = 0, rounds = 0;
   const start = Math.max(1, s.hp);
@@ -1644,11 +1656,11 @@ export const autoBattleStep = (g: Game, s: Session): Session => {
   const allyHits: string[] = [];
   for (const ally of (s.party || []).filter(n => n !== c.npc)) {
     if (enemyHp <= 0) break;
-    const roll = d(20), allyTier = companionStats(npcLevel(s, ally) || 3);
-    if (roll === 20 || (roll !== 1 && roll + (allyTier.dc - 10) >= c.enemyDc - 2)) {
-      const hit = Math.ceil(d(allyTier.damage) * 0.7) * (roll === 20 ? 2 : 1);
+    const roll = d(20), t = allyStats(g, npcLevel(s, ally) || 3), crit = roll >= t.critFrom;
+    if (crit || (roll !== 1 && roll + t.aim >= (t.magic ? Math.round(c.enemyDc * MAGIC_RESIST) : c.enemyDc))) {
+      const hit = (t.blow[0] + Math.floor(Math.random() * (t.blow[1] - t.blow[0] + 1))) * (crit ? 2 : 1);
       enemyHp = Math.max(0, enemyHp - hit); dealt += hit; allyHits.push(ally);
-      lines.push(`${roll === 20 ? '치명타! ' : ''}동료 ${ally}의 공격 명중 — ${c.npc}에게 ${hit} 피해 · ${c.npc} ${enemyHp}/${c.enemyMaxHp}`);
+      lines.push(`${crit ? '치명타! ' : ''}동료 ${ally}의 공격 명중 — ${c.npc}에게 ${hit} 피해 · ${c.npc} ${enemyHp}/${c.enemyMaxHp}`);
     } else lines.push(`동료 ${ally}의 공격이 빗나갔다`);
   }
   const foeCrit = foeSkill('keen') || 20;
