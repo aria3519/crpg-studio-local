@@ -1423,12 +1423,13 @@ export default function Home() {
     // A move goes where the map lets the player go: the next place on the way, one step at a time (user 2026-11-27).
     // A far place used to be reached in one action through every place between (4차: 3 places in one go), unlike the map.
     const headedFor = route.length > 1 ? p : undefined;
-    // The final boss's place stays shut until the hero reaches the 권장 전투력 (user 2026-12-04: 권장 전투력이 안 되면 못 가게), on
-    // the way there too; worked out now, not from the last scene, so a level gained in a fight counts at once.
-    const shutAt = bossPlace(game), odds = shutAt && [p.name, route[0].name].includes(shutAt) && bossOpen(game, base) ? bossOdds(game, base) : undefined;
+    // The final boss's place stays shut under an even fight (user 2026-12-04: 권장 전투력이 안 되면 못 가게; only the boss's place,
+    // not the altar: 그냥 보스 쪽 못 가게만), on the way there too; worked out now, not from the last scene, so gear just bought or
+    // a level gained counts at once.
+    const boss = bossPlace(game), shutAt = boss && bossOpen(game, base) && [p.name, route[0].name].includes(boss) ? boss : undefined, odds = shutAt ? bossOdds(game, base) : undefined;
     if (odds && bossShort(game, base)) {
-      const shut = shutAt;
-      void confirmBox({ icon: <Skull size={30}/>, title: '아직 갈 수 없습니다', text: `${shut}에서 ${finalBoss(game)}${josa(finalBoss(game), '이')} 기다립니다. 권장 전투력 ${formatPower(bossReady(game))} 이상부터 갈 수 있습니다. 지금 내 전투력 ${formatPower(odds.mine)} (승률 ${Math.round(odds.winRate * 100)}%). 근처 의뢰, 상점, 동료로 먼저 힘을 기르십시오.`, ok: '확인', tone: 'danger', alone: true });
+      const shut = shutAt!;
+      void confirmBox({ icon: <Skull size={30}/>, title: '아직 갈 수 없습니다', text: `${shut}${josa(shut, '은')} ${finalBoss(game)}${josa(finalBoss(game), '와')}의 결전을 치를 곳입니다. 권장 전투력 ${formatPower(bossReady(game))} 이상부터 갈 수 있습니다. 지금 내 전투력 ${formatPower(odds.mine)} (승률 ${Math.round(odds.winRate * 100)}%). 장비를 구매하거나 동료와 합류하세요.`, ok: '확인', tone: 'danger', alone: true });
       if (intent) { const stopped: Session = { ...base, suggestedActions: [], log: [...base.log, ...(logIntent ? [`플레이어: ${intent}`] : []), `시스템: ${shut} 이동 불가 — 아직 힘이 모자랍니다 (승률 ${Math.round(odds.winRate * 100)}%)`] }; setSession(stopped); await drawChoicesIfStuck(stopped, intent); }
       return;
     }
