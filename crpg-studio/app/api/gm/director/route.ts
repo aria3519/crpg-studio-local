@@ -14,7 +14,7 @@ export async function POST(request: Request) {
   if (!process.env.OPENAI_API_KEY) return NextResponse.json({ error: 'OPENAI_API_KEY 환경변수가 없습니다.' }, { status: 500 });
   try {
     const body = await request.json();
-    if (!aiAllowed(request)) return NextResponse.json(LIMIT_REPLY, { status: 429 });
+    if (!await aiAllowed(request)) return NextResponse.json(LIMIT_REPLY, { status: 429 });
     const strings = (v: unknown, n: number, len: number) => Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').slice(-n).map(x => x.slice(0, len)) : [];
     const recent = strings(body.recent, 40, 1500);
     // Reactions come only from what happened since the last run: the 30-line window overlaps, so the same deed was reacted to two or three times (4차).

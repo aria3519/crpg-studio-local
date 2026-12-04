@@ -3,7 +3,7 @@ import { aiAllowed, LIMIT_REPLY, logEvent } from '../../../_lib/beta';
 export const runtime = 'nodejs';
 export async function POST(request: Request) {
   // Counted like an AI call so the file can't be flooded.
-  if (!aiAllowed(request)) return NextResponse.json(LIMIT_REPLY, { status: 429 });
+  if (!await aiAllowed(request)) return NextResponse.json(LIMIT_REPLY, { status: 429 });
   const body = await request.json().catch(() => ({}));
   const text = typeof body.text === 'string' ? body.text.trim().slice(0, 2000) : '';
   if (!text) return NextResponse.json({ error: '내용을 적어 주세요.' }, { status: 400 });

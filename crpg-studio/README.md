@@ -17,11 +17,14 @@ npm run test:update     # 지시문이나 결과를 일부러 바꿨을 때 기�
 ```
 
 ## 공개 베타 (https://crpgstudio.com)
-- `npm run beta`: 3001번 포트의 이전 서버를 끄고, 빌드(.next-beta)하고, 다시 켭니다.
-- `npm run beta:start`: 다시 빌드하지 않고 마지막 빌드로 켭니다.
-- `beta-start.cmd`: 서버와 cloudflared 터널을 함께 켭니다.
+Cloudflare Workers에서 돌아갑니다 (T46, 2026-12-04). PC를 꺼도 열립니다.
+- `npm run cf:deploy`: 빌드(OpenNext)하고 Cloudflare에 올립니다. 빌드가 `.next`를 쓰므로 `npm run dev`는 끄고 합니다.
+- `npm run cf:secrets`: `.env.local`의 키를 Worker 비밀값으로 넣습니다 (키가 바뀌었을 때).
+- `npm run cf:upload`: `saves/`와 `beta-data/`를 R2에 올립니다. 처음 옮길 때 한 번만 썼습니다 (지금은 R2가 원본).
+- 저장은 R2 버킷 `crpg-studio` (`app/_lib/store.ts`). PC의 `npm run dev`는 지금처럼 `saves/`, `beta-data/` 파일을 씁니다.
+- 관리 화면: https://crpgstudio.com/admin (Cloudflare Access, 등록한 이메일만). 사람 추가는 Zero Trust → Access → 정책 `나만`.
 - 누군가 베타에서 테스트 중일 때는 다시 배포하지 않습니다.
-- 방문자 기록은 `beta-data/`에, 관리 화면은 로컬의 `/admin`에 있습니다.
+- 예전 방식(`npm run beta`, `beta-start.cmd`, cloudflared 터널)은 더 쓰지 않습니다.
 
 ## 폴더
 | 폴더 | 내용 |

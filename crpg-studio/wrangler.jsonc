@@ -1,0 +1,17 @@
+// The public beta on Cloudflare Workers (T46, user 2026-12-04). Built by OpenNext (open-next.config.ts).
+// STORE: the R2 bucket holding what the PC kept in saves/ and beta-data/ (app/_lib/store.ts).
+// Secrets (OPENAI_API_KEY, KAKAO_*, GOOGLE_*, CF_ACCESS_*) are set with `npm run cf:secrets`, never written here.
+{
+  "name": "crpg-studio",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2025-09-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "r2_buckets": [{ "binding": "STORE", "bucket_name": "crpg-studio" }],
+  // Only crpgstudio.com: the workers.dev test address and preview URLs are off (user 2026-12-04).
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "crpgstudio.com", "custom_domain": true }, { "pattern": "www.crpgstudio.com", "custom_domain": true }],
+  "observability": { "enabled": true },
+  "limits": { "cpu_ms": 60000 }
+}

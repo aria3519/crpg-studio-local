@@ -1,16 +1,20 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { adminBlock } from './app/_lib/admin-access';
 
 // Public beta: requests through the Cloudflare tunnel carry cf-connecting-ip, local ones never do.
 // Visitors may only play: no editing or generating, and only their own save. Every browser gets a player id (crpg-pid).
-const CLOSED = /^\/(admin|api\/(beta\/admin|dev|npc|prompt|registration))(\/|$)/;
+// The admin side opens through Cloudflare Access only (admin-access.ts); the studio's tools stay local.
+const ADMIN = /^\/(admin|api\/beta\/admin)(\/|$)/;
+const CLOSED = /^\/api\/(dev|npc|prompt|registration)(\/|$)/;
 const SAVE_LIMIT = 2_000_000;
 
-export function middleware(req: NextRequest) {
+export async function middleware(req: NextRequest) {
   const cookie = req.cookies.get('crpg-pid')?.value || '';
   const pid = /^[a-z0-9]{12}$/.test(cookie) ? cookie : crypto.randomUUID().replace(/-/g, '').slice(0, 12);
   if (req.headers.has('cf-connecting-ip')) {
     const path = req.nextUrl.pathname;
     if (CLOSED.test(path)) return new NextResponse('Not found', { status: 404 });
+    if (ADMIN.test(path)) { const shut = await adminBlock(req); if (shut) return shut; }
     const key = /^\/api\/saves\/([^/]+)$/.exec(path)?.[1];
     if (key) {
       const own = new RegExp(`^session-[a-z0-9]+-${pid}$`).test(key);

@@ -27,7 +27,7 @@ export async function finishSignIn(req: NextRequest, provider: 'kakao' | 'google
   if (!code || !state || state !== req.cookies.get(STATE_COOKIE)?.value) return back(req, '로그인이 취소되었거나 시간이 지났습니다. 다시 시도해 주세요.');
   const person = await who(code, `${originOf(req)}/api/beta/auth/${provider}/callback`).catch(() => null);
   if (!person?.uid) return back(req, '로그인에 실패했습니다. 다시 시도해 주세요.');
-  const out = signInWith(provider, person.uid, person.name, req.cookies.get('crpg-pid')?.value || '');
+  const out = await signInWith(provider, person.uid, person.name, req.cookies.get('crpg-pid')?.value || '');
   if ('error' in out) return back(req, out.error);
   const res = back(req);
   res.cookies.set(SESSION_COOKIE, out.token, cookieOpts(req, SESSION_DAYS * 86_400));

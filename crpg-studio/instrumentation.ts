@@ -4,6 +4,8 @@
 type Fetch = typeof globalThis.fetch;
 export async function register() {
   if (process.env.NEXT_RUNTIME !== 'nodejs') return;
+  // On Cloudflare Workers (T46) there is no local dashboard to report to.
+  if (globalThis.navigator?.userAgent === 'Cloudflare-Workers') return;
   const dashboard = (process.env.USAGE_DASHBOARD_URL || 'http://localhost:4318') + '/api/openai/calls';
   const wrap = (inner: Fetch): Fetch => {
     const wrapped = async (input: RequestInfo | URL, init?: RequestInit) => {

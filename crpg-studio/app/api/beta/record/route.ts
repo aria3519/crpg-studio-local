@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { appendFile, mkdir } from 'node:fs/promises';
-import { BETA_DIR, isPublic, RECORDS_FILE, underCap, visitorOf } from '../../../_lib/beta';
+import { isPublic, RECORDS_FILE, underCap, visitorOf } from '../../../_lib/beta';
+import { addLine } from '../../../_lib/store';
 export const runtime = 'nodejs';
 // A visitor's turn as the page applied it (session before, GM reply, action), like /api/dev/turn-record does locally.
 export async function POST(request: Request) {
@@ -10,7 +10,6 @@ export async function POST(request: Request) {
   if (text.length > 2_000_000) return NextResponse.json({ error: 'too large' }, { status: 413 });
   let turn: Record<string, unknown>;
   try { turn = JSON.parse(text); } catch { return NextResponse.json({ error: 'bad json' }, { status: 400 }); }
-  await mkdir(BETA_DIR, { recursive: true });
-  await appendFile(RECORDS_FILE, JSON.stringify({ ...turn, pid: visitorOf(request).pid }) + '\n');
+  await addLine(RECORDS_FILE, { ...turn, pid: visitorOf(request).pid });
   return NextResponse.json({ ok: true });
 }

@@ -688,15 +688,15 @@ test('the public beta has one daily AI budget for everyone once signed in; local
   process.env.BETA_DATA_DIR = require('node:fs').mkdtempSync(path.join(require('node:os').tmpdir(), 'beta-'));
   const { aiAllowed, CALLS_PER_DAY } = await import('../app/_lib/beta');
   const { signInWith } = await import('../app/_lib/beta-accounts');
-  const signed = signInWith('kakao', '1', '가', '') as { token: string };
+  const signed = await signInWith('kakao', '1', '가', '') as { token: string };
   const req = (ip?: string, token = signed.token) => new Request('http://x/api/gm', { headers: { ...(ip ? { 'cf-connecting-ip': ip } : {}), cookie: `crpg-session=${token}` } });
-  assert.equal(aiAllowed(req('6.6.6.6', '')), false, 'not signed in');
-  assert.ok(aiAllowed(req('7.7.7.7'), false) && aiAllowed(req('7.7.7.7'), false), 'the scene-writing half is not counted');
+  assert.equal(await aiAllowed(req('6.6.6.6', '')), false, 'not signed in');
+  assert.ok(await aiAllowed(req('7.7.7.7'), false) && await aiAllowed(req('7.7.7.7'), false), 'the scene-writing half is not counted');
   // Five testers behind one office address were stopped together at 400 calls (2026-11-20): no per-address cap any more.
-  for (let i = 0; i < 500; i++) assert.ok(aiAllowed(req('9.9.9.9')), 'one address: call ' + i);
-  for (let i = 500; i < CALLS_PER_DAY; i++) aiAllowed(req('9.9.9.' + (i % 50)));
-  assert.equal(aiAllowed(req('8.8.8.8')), false, 'the whole beta over its day');
-  assert.ok(aiAllowed(req()), 'local');
+  for (let i = 0; i < 500; i++) assert.ok(await aiAllowed(req('9.9.9.9')), 'one address: call ' + i);
+  for (let i = 500; i < CALLS_PER_DAY; i++) await aiAllowed(req('9.9.9.' + (i % 50)));
+  assert.equal(await aiAllowed(req('8.8.8.8')), false, 'the whole beta over its day');
+  assert.ok(await aiAllowed(req()), 'local');
 });
 
 test('each signed-in beta player gets 500 turns in all and no daily cap, remembered on disk, and seats are the accounts (200)', async () => {
@@ -704,34 +704,35 @@ test('each signed-in beta player gets 500 turns in all and no daily cap, remembe
   const { turnBlock, TURNS_REPLY, LOGIN_REPLY, FREE_CALLS } = await import('../app/_lib/beta');
   const { signInWith, MAX_ACCOUNTS, DEFAULT_TURNS, listAccounts, updateAccount } = await import('../app/_lib/beta-accounts');
   const req = (token = '') => new Request('http://x/api/gm', { headers: { 'cf-connecting-ip': '5.5.5.5', cookie: `crpg-session=${token}` } });
-  assert.equal(turnBlock(req()), LOGIN_REPLY, 'a visitor not signed in plays no turn');
-  const a = signInWith('kakao', '100', '가', 'aaaaaaaaaaaa') as { token: string; pid: string };
+  assert.equal(await turnBlock(req()), LOGIN_REPLY, 'a visitor not signed in plays no turn');
+  const a = await signInWith('kakao', '100', '가', 'aaaaaaaaaaaa') as { token: string; pid: string };
   assert.equal(a.pid, 'aaaaaaaaaaaa', 'the save made before signing in carries over');
   assert.equal(DEFAULT_TURNS, 500);
-  for (let i = 0; i < 250; i++) assert.equal(turnBlock(req(a.token)), undefined, 'no daily cap: past the old 200');
-  assert.equal(JSON.parse(readFileSync(path.join(dir, 'turns.json'), 'utf8')).aaaaaaaaaaaa, 250, 'turns kept on disk');
-  assert.equal((signInWith('kakao', '100', '가', 'zzzzzzzzzzzz') as { pid: string }).pid, a.pid, 'the same account on the next sign-in, from another browser');
-  const b = signInWith('kakao', '200', '나', '') as { token: string, pid: string };
-  assert.equal(turnBlock(req(b.token)), undefined, 'another player has their own day');
+  for (let i = 0; i < 250; i++) assert.equal(await turnBlock(req(a.token)), undefined, 'no daily cap: past the old 200');
+  const usedOf = (pid: string) => { try { return JSON.parse(readFileSync(path.join(dir, 'turns', pid + '.json'), 'utf8')).used || 0; } catch { return 0; } };
+  assert.equal(usedOf('aaaaaaaaaaaa'), 250, 'turns kept on disk');
+  assert.equal((await signInWith('kakao', '100', '가', 'zzzzzzzzzzzz') as { pid: string }).pid, a.pid, 'the same account on the next sign-in, from another browser');
+  const b = await signInWith('kakao', '200', '나', '') as { token: string, pid: string };
+  assert.equal(await turnBlock(req(b.token)), undefined, 'another player has their own day');
   // Calls the game makes on its own after a turn (choices drawn again) are free, FREE_CALLS per counted turn.
-  const used = () => JSON.parse(readFileSync(path.join(dir, 'turns.json'), 'utf8'))[b.pid];
-  for (let i = 0; i < FREE_CALLS; i++) assert.equal(turnBlock(req(b.token), true, true), undefined);
+  const used = () => usedOf(b.pid);
+  for (let i = 0; i < FREE_CALLS; i++) assert.equal(await turnBlock(req(b.token), true, true), undefined);
   assert.equal(used(), 1, 'redraws after a turn are not turns');
-  turnBlock(req(b.token), true, true);
+  await turnBlock(req(b.token), true, true);
   assert.equal(used(), 2, 'past FREE_CALLS a follow-up counts (the flag comes from the page)');
   // A turn is counted when its writing starts; the bookkeeping after it is free, and so is one retry of the same action
   // (audit 2026-11-23: the writing alone cost nothing and could be sent again and again).
-  const c = signInWith('kakao', '300', '다', '') as { token: string; pid: string }, usedC = () => JSON.parse(readFileSync(path.join(dir, 'turns.json'), 'utf8'))[c.pid] || 0;
-  const play = (action: string) => { turnBlock(req(c.token), true, false, 'write', action); turnBlock(req(c.token), true, false, 'fill', action); };
-  play('수레 자국을 살핀다');
+  const c = await signInWith('kakao', '300', '다', '') as { token: string; pid: string }, usedC = () => usedOf(c.pid);
+  const play = async (action: string) => { await turnBlock(req(c.token), true, false, 'write', action); await turnBlock(req(c.token), true, false, 'fill', action); };
+  await play('수레 자국을 살핀다');
   assert.equal(usedC(), 1, 'writing + bookkeeping: one turn');
-  play('수레 자국을 살핀다');
+  await play('수레 자국을 살핀다');
   assert.equal(usedC(), 1, 'the same action again (a reload, an error): free once');
-  play('수레 자국을 살핀다');
+  await play('수레 자국을 살핀다');
   assert.equal(usedC(), 2, 'and only once');
-  for (let i = 0; i < 3; i++) turnBlock(req(c.token), true, false, 'write', '글만 반복 ' + i);
+  for (let i = 0; i < 3; i++) await turnBlock(req(c.token), true, false, 'write', '글만 반복 ' + i);
   assert.equal(usedC(), 5, 'writing alone, sent again and again, counts every time');
-  turnBlock(req(c.token), true, false, '', '검을 휘두른다');
+  await turnBlock(req(c.token), true, false, '', '검을 휘두른다');
   assert.equal(usedC(), 6, 'a fight call (no writing) counts as before');
   // Saves through the tunnel (audit 2026-11-23): only the signed-in account's own play save, for a game that exists, up to 2MB.
   const root = process.cwd(), saveDir = require('node:fs').mkdtempSync(path.join(require('node:os').tmpdir(), 'saves-'));
@@ -746,14 +747,14 @@ test('each signed-in beta player gets 500 turns in all and no daily cap, remembe
     assert.equal(await put(`session-g1-${b.pid}`, c.token), 403, "someone else's save: refused");
     assert.equal(await put(`session-zz9-${c.pid}`, c.token), 403, 'a game that does not exist: refused');
     assert.equal(await put(`session-g1-${c.pid}`, c.token, JSON.stringify({ log: ['가'.repeat(700_000)] })), 413, 'over 2MB as received: refused');
-    assert.deepEqual(require('node:fs').readdirSync(path.join(saveDir, 'saves')).sort(), ['games.json', `session-g1-${c.pid}.json`]);
+    assert.deepEqual(require('node:fs').readdirSync(path.join(saveDir, 'saves')).sort(), ['game-ids.json', 'games.json', `session-g1-${c.pid}.json`]);
   } finally { process.chdir(root); require('node:fs').rmSync(saveDir, { recursive: true, force: true }); }
-  updateAccount(listAccounts().find(x => x.pid === b.pid)!.id, { limit: 3 });
-  turnBlock(req(b.token)); turnBlock(req(b.token));
-  assert.equal(turnBlock(req(b.token), false), TURNS_REPLY, 'all turns used up');
-  for (let i = listAccounts().length; i < MAX_ACCOUNTS; i++) signInWith('google', String(i), '', '');
-  assert.ok('error' in signInWith('kakao', '999', '', ''), 'seats full: a newcomer is turned away');
-  assert.ok('token' in signInWith('kakao', '200', '나', ''), 'a member still signs in');
+  await updateAccount((await listAccounts()).find(x => x.pid === b.pid)!.id, { limit: 3 });
+  await turnBlock(req(b.token)); await turnBlock(req(b.token));
+  assert.equal(await turnBlock(req(b.token), false), TURNS_REPLY, 'all turns used up');
+  for (let i = (await listAccounts()).length; i < MAX_ACCOUNTS; i++) await signInWith('google', String(i), '', '');
+  assert.ok('error' in await signInWith('kakao', '999', '', ''), 'seats full: a newcomer is turned away');
+  assert.ok('token' in await signInWith('kakao', '200', '나', ''), 'a member still signs in');
 });
 
 test('beta dashboard: stuck after 10 turns on one goal, gone after 24h, bugs from errors, broken lines and feedback', async () => {

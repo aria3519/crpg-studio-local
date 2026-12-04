@@ -1,6 +1,6 @@
 // Speech helpers for the GM route: NPC voices and sheets, and the checks that catch repeated or old-fashioned lines.
-import { readFileSync } from 'fs';
-import path from 'path';
+// The NPC sheets ship inside the server bundle (no files to read on Cloudflare Workers, T46).
+import fantasySheets from '../_data/npc-sheets/fantasy.json';
 
 // The model occasionally slips a word from another language into Korean (e.g. Russian "слух" for 소문).
 export const FOREIGN_SCRIPT = /[\u0400-\u04FF\u0600-\u06FF\u0E00-\u0E7F\u3040-\u30FF\u3400-\u9FFF\uF900-\uFAFF]/; // Han too (\u6551\u51FA slipped into a goal)
@@ -22,8 +22,7 @@ export const sheetCache = new Map<string, Record<string, NpcSheet>>();
 export function npcSheets(genre: string): Record<string, NpcSheet> {
   if (genre !== 'fantasy') return {};
   if (!sheetCache.has(genre)) {
-    try { sheetCache.set(genre, JSON.parse(readFileSync(path.join(process.cwd(), 'app', 'api', 'gm', '_data', 'npc-sheets', `${genre}.json`), 'utf8'))); }
-    catch { return {}; }
+    sheetCache.set(genre, fantasySheets as Record<string, NpcSheet>);
   }
   return sheetCache.get(genre) || {};
 }

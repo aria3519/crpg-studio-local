@@ -10,7 +10,7 @@ export async function POST(request: Request) {
   if (!process.env.OPENAI_API_KEY) return NextResponse.json({ error: 'OPENAI_API_KEY 환경변수가 없습니다.' }, { status: 500 });
   try {
     const body = await request.json();
-    if (!aiAllowed(request)) return NextResponse.json(LIMIT_REPLY, { status: 429 });
+    if (!await aiAllowed(request)) return NextResponse.json(LIMIT_REPLY, { status: 429 });
     const npc = String(body.npc || '').slice(0, 30);
     const previous = typeof body.note === 'string' ? body.note.slice(0, 800) : '';
     const lines = Array.isArray(body.lines) ? body.lines.filter((x: unknown): x is string => typeof x === 'string').map((x: string) => x.slice(0, 400)).slice(-30) : [];

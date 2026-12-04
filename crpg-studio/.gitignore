@@ -18,3 +18,7 @@ saves/
 
 # Next.js가 빌드할 때마다 다시 만드는 파일 (베타 빌드는 경로가 달라 매번 바뀜)
 next-env.d.ts
+
+# Cloudflare Workers build (T46)
+.open-next
+.wrangler

@@ -10,7 +10,7 @@ export async function POST(request: Request) {
   if (!process.env.OPENAI_API_KEY) return NextResponse.json({ error: 'OPENAI_API_KEY 환경변수가 없습니다.' }, { status: 500 });
   try {
     const body = await request.json();
-    if (!aiAllowed(request)) return NextResponse.json(LIMIT_REPLY, { status: 429 });
+    if (!await aiAllowed(request)) return NextResponse.json(LIMIT_REPLY, { status: 429 });
     const previous = typeof body.summary === 'string' ? body.summary.slice(0, 9000) : '';
     const entries = Array.isArray(body.entries) ? body.entries.filter((x: unknown): x is string => typeof x === 'string').map((x: string) => x.slice(0, 1500)).slice(-80) : [];
     // Key facts live outside the summary and are never rewritten; the model only adds new ones.

@@ -1,7 +1,6 @@
 import {NextResponse} from 'next/server';
-import {serveAsset} from '../../_lib/serve-asset';
+import {assetExists, serveAsset} from '../../_lib/serve-asset';
 import path from 'node:path';
-import {existsSync} from 'node:fs';
 export const runtime='nodejs';
 const names:Record<string,Set<string>>={
   fantasy:new Set(["그리마 철망치", "넬", "레지나 발트", "리오네 아스크", "말라키아", "미라벨 크로우", "바레나", "브리아", "세라핀", "실바엘", "아우렐리아", "에드리아 하르트", "엘로이즈", "오르벨라", "오틸리에 마른", "우르술라", "이졸데", "카시아", "테오도라", "핍", "한나"]),
@@ -14,7 +13,7 @@ export async function GET(request:Request,{params}:{params:Promise<{name:string}
  const genre=new URL(request.url).searchParams.get('genre')||'fantasy';
  if(name==='_unknown'&&names[genre]){
   const root=path.join(process.cwd(),'public','_default_npcs');
-  const art=[path.join(root,genre,'npc_기본.png'),path.join(root,'npc_기본.png')].find(f=>existsSync(f));
+  let art='';for(const f of [path.join(root,genre,'npc_기본.png'),path.join(root,'npc_기본.png')])if(await assetExists(request,f)){art=f;break;}
   if(art)return serveAsset(request,art,'image/png');
   return new NextResponse(SILHOUETTE,{headers:{'Content-Type':'image/svg+xml','Cache-Control':'no-cache'}});
  }
