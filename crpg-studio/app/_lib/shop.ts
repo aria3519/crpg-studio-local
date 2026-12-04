@@ -4,7 +4,8 @@
 // about one piece's worth of a hero's purse at that level.
 import { GEAR_TABLE, type GearRow } from './gear-table';
 import { GRADE_LABELS, type Grade, type ItemInfo } from './items';
-import { startGold, wearNew, type Game, type Session } from './game/core';
+import { startGold, wearNew, potionsIn, POTION_LIMIT, type Game, type Session } from './game/core';
+import { healShareOf } from './items';
 import { shopTop } from './progression';
 export { shopTop };
 
@@ -33,6 +34,7 @@ export const shopStock = (genre: string, level: number, fits: (name: string, kin
 export const buyFromShop = (g: Game, s: Session, name: string, info: ItemInfo, price: number): Session | undefined => {
   const purse = s.characterGold ?? startGold(g);
   if (purse < price || s.mode) return undefined;
+  if (healShareOf(name, info) > 0 && potionsIn(s.inventory, s.itemInfo) >= POTION_LIMIT) return undefined;
   const next: Session = { ...s, characterGold: purse - price, inventory: [...(s.inventory || []), name], itemInfo: { ...(s.itemInfo || {}), [name]: info },
     log: [...s.log, `시스템: 구매 — ${info.grade ? `[${GRADE_LABELS[info.grade]}] ` : ''}${name} · 골드 -${price.toLocaleString('ko-KR')} (보유 ${(purse - price).toLocaleString('ko-KR')})`] };
   return wearNew(g, next, [name]);

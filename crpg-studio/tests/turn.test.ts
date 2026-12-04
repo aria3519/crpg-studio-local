@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { applyReply, type TurnContext } from '../app/_lib/game/turn';
-import { makeSession, joinedCompanions, sealCut, bossWaits, registerFor, type Register, NPC_LOOKS, withRealm, withSettled, renamePlaces, metNames, foundHere, routeFor, bestGear, growStats, heroFits, relationOf, spendStat, growthFields, playerPower, fightOdds, foeCombat, gmGoal, storyStatus, preparedGoal, offerableJobs, currentGoalOf, guideOf, personalStories, joinTemp, playerActs, dismissTemps, maxHpOf, refitHp, storyFoes, writerFoes, storyProgress, withStory, finalBoss, finaleQuest, bossPlace, foeLevel, defaultMapGenre, npcWhereabouts, goalPath, mapRoute, reachablePins, asideClue, questWeight, applyQuests, questsOf, checkDc, impactOf, fightEdge, storyFights, sellJunk, junkOf, rollOutcome, type Game, type Session, chaptersOpen, promptUpToAct, regionQuestsOf, bossOpen, storyPointsOf, alikeQuest, gritOf, maxManaOf, autoBattleStep, finisherOf, defeatCost, passedBy, joinNeed, withXp, beatNamed, blankQuote, searchHere } from '../app/_lib/game/core';
+import { makeSession, sealCut, bossWaits, registerFor, type Register, NPC_LOOKS, withRealm, withSettled, renamePlaces, metNames, foundHere, routeFor, bestGear, growStats, heroFits, relationOf, spendStat, growthFields, playerPower, fightOdds, foeCombat, gmGoal, storyStatus, preparedGoal, offerableJobs, currentGoalOf, guideOf, personalStories, joinTemp, playerActs, dismissTemps, maxHpOf, refitHp, storyFoes, writerFoes, storyProgress, withStory, finalBoss, finaleQuest, bossPlace, foeLevel, defaultMapGenre, npcWhereabouts, goalPath, mapRoute, reachablePins, asideClue, questWeight, applyQuests, questsOf, checkDc, impactOf, fightEdge, storyFights, sellJunk, junkOf, rollOutcome, type Game, type Session, chaptersOpen, promptUpToAct, regionQuestsOf, bossOpen, storyPointsOf, alikeQuest, gritOf, maxManaOf, autoBattleStep, finisherOf, defeatCost, passedBy, joinNeed, withXp, beatNamed, blankQuote, searchHere } from '../app/_lib/game/core';
 import { knownName } from '../app/api/gm/_lib/speech';
 import { takeSettled, splitTail } from '../app/api/gm/_lib/parse';
 import { alignEngineRules, DEATH_RULE } from '../app/_lib/engine-rules';
@@ -648,11 +648,12 @@ test('level-ups place their points by who the hero started as, and a stronger fo
   assert.ok(playerPower(g, spendStat(g, { ...s, statPoints: 1 }, growthFields(g)[0].id)) >= playerPower(g, s));
 });
 // One 전투력 ladder (user 2026-12-03): the higher figure mostly wins, and the final boss is an even fight for the Lv.100 ladder hero.
-test('전투력 stands both sides on one ladder; the final boss is an even fight at Lv.100', async () => {
+// The final boss is an even fight for the Lv.95 ladder hero (user 2026-12-04: 보스 투력 좀 약하게; it was Lv.100).
+test('전투력 stands both sides on one ladder; the final boss is an even fight at Lv.95', async () => {
   const { ladderHero, foePower, fightSim, finalBoss } = await import('../app/_lib/game/core');
-  const g = games[0], boss = finalBoss(g)!, hero = ladderHero(g, 100), c = foeCombat({ npc: boss, monster: true, level: 100 }, 10, 100, true, g);
+  const g = games[0], boss = finalBoss(g)!, hero = ladderHero(g, 95), c = foeCombat({ npc: boss, monster: true, level: 100 }, 10, 100, true, g);
   const win = fightSim(g, hero, c).win;
-  assert.ok(win > 0.4 && win < 0.6, `Lv.100 vs ${boss}: ${win}`);
+  assert.ok(win > 0.4 && win < 0.6, `Lv.95 vs ${boss}: ${win}`);
   assert.ok(Math.abs(playerPower(g, hero) / foePower(g, c) - 1) < 0.15, 'an even fight reads as about equal 전투력');
   const knight = ladderHero(g, 30);
   for (const lv of [20, 45]) { const foe = foeCombat({ npc: '해골 병사', monster: true }, 3, lv, false, g); assert.equal(playerPower(g, knight) > foePower(g, foe), fightSim(g, knight, foe).win > 0.5, `Lv.30 vs Lv.${lv}`); }
@@ -1271,12 +1272,6 @@ test('a search waiting here is named to the writer; a talk job in its own words 
   assert.deepEqual(questsOf(other), [q]);
 });
 
-test("a companion joins at the hero's level, or keeps a higher one", () => {
-  const s = { ...structuredClone(turns[0].session), level: 84, companions: { 바레나: { level: 20, xp: 5 }, 에드리아: { level: 90, xp: 0 } } } as Session;
-  assert.deepEqual(joinedCompanions(s, '바레나').바레나, { level: 84, xp: 5 }, 'an old companion record is lifted to the hero');
-  assert.equal(joinedCompanions(s, '에드리아').에드리아.level, 90, 'a higher one stays');
-  assert.equal(joinedCompanions({ ...s, companions: {} }, '핍').핍.level, 84, "a new one starts at the hero's level");
-});
 
 // The 봉인 의식 (user 2026-12-04): the 의식문 and the altar oath each take 20% off the final boss, kept in the story record, and
 // the boss comes out at its place only once both are done.
@@ -1297,4 +1292,16 @@ test('the sealing ritual weakens the final boss and comes before it', () => {
   assert.ok(goalPath(g, finaleQuest(g)!, goal)[0].includes(seals[1]), 'the writer is shown the altar line');
   assert.equal(Math.round(fightEdge(g, with_(seals), boss).openCut * 100), 40);
   assert.equal(Math.round(fightEdge(g, { ...with_(seals), bossEdge: 3 }, boss).openCut * 100), 60, 'with the boss rolls, at most 60%');
+});
+
+// At most 3 healing potions (user 2026-12-04): extra ones are left behind and the shop sells no more.
+test('the bag holds at most three potions', async () => {
+  const { capPotions, potionsIn, POTION_LIMIT } = await import('../app/_lib/game/core');
+  const { buyFromShop } = await import('../app/_lib/shop');
+  const bag = ['회복 물약', '낡은 검', '회복 물약', '회복 물약', '회복 물약', '회복 물약'];
+  assert.deepEqual(capPotions(bag), ['회복 물약', '낡은 검', '회복 물약', '회복 물약']);
+  assert.equal(potionsIn(capPotions(bag)), POTION_LIMIT);
+  const g = games[0], s = { ...structuredClone(turns[0].session), mode: undefined, characterGold: 99999, inventory: ['회복 물약', '회복 물약', '회복 물약'] } as Session;
+  assert.equal(buyFromShop(g, s, '회복 물약', { grade: 0, kind: 'item', desc: '' }, 10), undefined, 'a fourth potion was sold');
+  assert.ok(buyFromShop(g, { ...s, inventory: ['회복 물약'] }, '회복 물약', { grade: 0, kind: 'item', desc: '' }, 10));
 });

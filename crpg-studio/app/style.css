@@ -1618,6 +1618,15 @@ details[open]>summary .storyPreview{display:none}
 
 /* Shop (2026-11-27): a city's store window, game-shop style. Cards take the grade colours (.grade0-5). */
 .sceneShopButton:not(:disabled)>b{background:linear-gradient(180deg,rgba(180,120,20,.85),rgba(120,70,10,.85));border-color:#fcd34d}
+/* 상점 hint before the final boss: a mobile-game "tap me" in the 신화 colors (red with gold, like the shop's 신화 cards). The whole
+   button pulses (user 2026-12-04: no badge, just the button easy to see). */
+.sceneShopButton{position:relative}
+.sceneShopButton.shopHint{animation:shopHintPulse 1.2s ease-in-out infinite;transform-origin:center}
+.sceneShopButton.shopHint>b{position:relative;overflow:hidden;color:#fff;background:radial-gradient(circle at 35% 25%,#f87171,#dc2626 55%,#7f1d1d);border:2px solid #fcd34d;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.sceneShopButton.shopHint>b::after{content:"";position:absolute;top:-20%;bottom:-20%;left:-60%;width:38%;background:linear-gradient(100deg,transparent,rgba(255,240,200,.85),transparent);transform:skewX(-20deg);animation:shopHintShine 1.6s ease-in-out infinite;pointer-events:none}
+@keyframes shopHintPulse{0%,100%{transform:scale(1);filter:drop-shadow(0 0 4px rgba(252,211,77,.55)) drop-shadow(0 0 2px rgba(220,38,38,.6))}50%{transform:scale(1.08);filter:drop-shadow(0 0 12px rgba(252,211,77,.95)) drop-shadow(0 0 8px rgba(220,38,38,.85))}}
+@keyframes shopHintShine{0%{left:-60%}55%,100%{left:130%}}
+@media (prefers-reduced-motion:reduce){.sceneShopButton.shopHint,.sceneShopButton.shopHint>b::after{animation:none}}
 .shopBackdrop{position:fixed;inset:0;z-index:45;display:grid;place-items:center;padding:16px;background:rgba(10,12,20,.62);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);animation:shopFade .18s ease-out}
 .shopModal{width:min(860px,100%);max-height:min(88vh,900px);display:flex;flex-direction:column;border-radius:18px;overflow:hidden;background:linear-gradient(180deg,#2a2238 0%,#1b1726 100%);border:2px solid #c9a24a;box-shadow:0 0 0 4px rgba(201,162,74,.18),0 20px 50px rgba(0,0,0,.55);color:#f5efe1;animation:shopRise .24s cubic-bezier(.2,1.3,.4,1)}
 .shopHead{flex:none;display:flex;align-items:center;gap:12px;padding:14px 16px;background:linear-gradient(180deg,#4a3418,#2e2010);border-bottom:2px solid #c9a24a}

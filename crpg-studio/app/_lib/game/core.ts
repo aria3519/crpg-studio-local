@@ -374,7 +374,7 @@ export type DirectorNotes = { fixes: string[]; upTo: number; at: number; hooks?:
 // choiceDest: where each action on offer goes, as the bookkeeper read it ('' stays); the game moves by it (page.tsx routeOf).
 // choiceTalk: who each action on offer speaks to, as the bookkeeper read it ('' nobody); the play screen opens that talk.
 // choiceFight: who each action on offer attacks ('' nobody), as the bookkeeper read it; the play screen opens that fight.
-export type Session = { settled?: string[]; npcSeen?: Record<string, string>; choiceDest?: Record<string, string>; choiceTalk?: Record<string, string>; choiceFight?: Record<string, string>; task?: { text: string; at: number }; delivered?: string[]; beatNotes?: Record<string, string>; newsSent?: string[]; statPoints?: number; talkTask?: string; likedAt?: Record<string, number>; tempSince?: Record<string, number>; tempPending?: { npc: string; goal: string }; talkJoin?: boolean; tempParty?: Record<string, string>; echoes?: { text: string; at: number }[]; bossEdge?: number; growing?: boolean; placeArrive?: Record<string, string>; shownNext?: string[]; storyPoints?: number; bossDown?: boolean; storyNpcs?: { goal: string; names: string[] }; runId?: string; typed?: boolean; talkNext?: string; talkChoices?: string[]; talkPurpose?: { npc: string; action: string; sought?: boolean }; heroRegister?: Record<string, { first: Register; now: Register }>; termsSaid?: boolean; storyPlan?: string; focus?: string; focusAt?: number; placeSeedsV?: number; placeSeeds?: Record<string, string>; npcCards?: Record<string, string>; directorNotes?: DirectorNotes; metNpcs?: string[]; clashed?: Record<string, number>; talkEnded?: boolean; talkAccept?: string; mana?: number; recentFoes?: string[]; scenePlace?: string; lastEventXp?: number; revivals?: number; rewind?: Session; savePoint?: boolean; itemInfo?: Record<string, ItemInfo>; equipped?: Equipped; lastInterference?: number; training?: Record<string, number>; threat?: Threat;  dead?: boolean /* saves from before 2026-11-23 only: they wake at HP 1 on load */; memory?: StoryMemory; npcVoices?: Record<string, string>; npcNotes?: Record<string, string>; quests?: string[]; questGivers?: Record<string, string>;  npcCombat?: Record<string, { hp: number; dc: number; damage: number; power?: number }>; level?: number; xp?: number; npcPower?: Record<string, number>; companions?: Record<string, { level: number; xp: number }>; reputation?: number; party?: string[];currentGoal?: string; goalCompleted?: boolean; relationships?: Relationship[]; suggestedActions?: string[]; pendingCheck?: DiceCheck | null; lastCheck?: DiceResult | null; characterValues?: Record<string,string>; characterEquipment?: Record<string,string>; characterGold?: number; mapId?: string; pinId?: string; gameId: string; x: number; y: number; hp: number; roll: number | null; log: string[]; inventory?: string[]; flags?: string[]; triggeredEvents?: string[]; activeImageKey?: string; sceneNpcs?: string[]; handledNpcs?: string[]; mode?: 'talk' | 'combat'; talkNpc?: string; combat?: CombatState | null; travel?: {mapId:string; destinationId:string; remaining:number; total:number} };
+export type Session = { settled?: string[]; npcSeen?: Record<string, string>; choiceDest?: Record<string, string>; choiceTalk?: Record<string, string>; choiceFight?: Record<string, string>; task?: { text: string; at: number }; delivered?: string[]; beatNotes?: Record<string, string>; newsSent?: string[]; statPoints?: number; talkTask?: string; likedAt?: Record<string, number>; tempSince?: Record<string, number>; tempPending?: { npc: string; goal: string }; talkJoin?: boolean; tempParty?: Record<string, string>; echoes?: { text: string; at: number }[]; bossEdge?: number; placeArrive?: Record<string, string>; shownNext?: string[]; storyPoints?: number; bossDown?: boolean; storyNpcs?: { goal: string; names: string[] }; runId?: string; typed?: boolean; talkNext?: string; talkChoices?: string[]; talkPurpose?: { npc: string; action: string; sought?: boolean }; heroRegister?: Record<string, { first: Register; now: Register }>; termsSaid?: boolean; storyPlan?: string; focus?: string; focusAt?: number; placeSeedsV?: number; placeSeeds?: Record<string, string>; npcCards?: Record<string, string>; directorNotes?: DirectorNotes; metNpcs?: string[]; clashed?: Record<string, number>; talkEnded?: boolean; talkAccept?: string; mana?: number; recentFoes?: string[]; scenePlace?: string; lastEventXp?: number; revivals?: number; rewind?: Session; savePoint?: boolean; itemInfo?: Record<string, ItemInfo>; equipped?: Equipped; lastInterference?: number; training?: Record<string, number>; threat?: Threat;  dead?: boolean /* saves from before 2026-11-23 only: they wake at HP 1 on load */; memory?: StoryMemory; npcVoices?: Record<string, string>; npcNotes?: Record<string, string>; quests?: string[]; questGivers?: Record<string, string>;  npcCombat?: Record<string, { hp: number; dc: number; damage: number; power?: number }>; level?: number; xp?: number; npcPower?: Record<string, number>; companions?: Record<string, { level: number; xp: number }>; reputation?: number; party?: string[];currentGoal?: string; goalCompleted?: boolean; relationships?: Relationship[]; suggestedActions?: string[]; pendingCheck?: DiceCheck | null; lastCheck?: DiceResult | null; characterValues?: Record<string,string>; characterEquipment?: Record<string,string>; characterGold?: number; mapId?: string; pinId?: string; gameId: string; x: number; y: number; hp: number; roll: number | null; log: string[]; inventory?: string[]; flags?: string[]; triggeredEvents?: string[]; activeImageKey?: string; sceneNpcs?: string[]; handledNpcs?: string[]; mode?: 'talk' | 'combat'; talkNpc?: string; combat?: CombatState | null; travel?: {mapId:string; destinationId:string; remaining:number; total:number} };
 export type View = 'library' | 'edit' | 'play';
 export type Tab = 'prompt' | 'map' | 'assets' | 'settings' | 'register';
 export const initial: Game = { characterConfig: defaultCharacterConfig(), showHpBar: true, showEquipment: true, showDice: true, startingEquipment: '낡은 검, 가죽 갑옷, 회복 물약', playMode: 'single', minPlayers: 2, maxPlayers: 4, id: 'sample', name: '잊혀진 던전', description: '고대 유적을 탐험하는 판타지 TRPG', world: '고대 왕국의 유적이 발견되었다. 플레이어는 유적을 탐험하는 모험가다.', rules: 'D20 판정. 10 이상 보통 성공, 15 이상 어려운 성공. 같은 맵 안에서는 장소를 자유롭게 선택하고 다른 맵으로는 포탈을 통해 이동한다. 전투 및 아이템 사용은 추후 규칙 모듈로 확장.', gm: '몰입감 있는 한국어 판타지 TRPG GM. 플레이어의 행동을 임의로 확정하지 말고 결과를 설명한다.', hp: 100, size: 7, created: 0, prompt: '고대 왕국의 유적이 발견되었다. 플레이어는 유적을 탐험하는 모험가다.\nD20 판정을 사용한다.\nGM은 플레이어의 행동을 임의로 확정하지 않는다.', assets: [], imageRows: [], imageColumns: [], imageCells: [], mapImage: '', registrationDescription: '', genre: 'RPG / 탐험', gameType: 'RPG / 탐험', cooperation: '협동', progression: '턴제', playTime: '장기 캠페인', hashtags: [], audience: '전체 이용가' };
@@ -509,10 +509,8 @@ export const questsOf = (s: Session): string[] => s.quests ?? (s.currentGoal?.tr
 // requiring a foe's name in it (2026-11-17) let nobody join for tracking, searching or guiding, which is most of what people offer.
 export const joinTemp = (s: Session, npc: string, goal: string, line = `시스템: ${npc}${josa(npc, "이")} 이번 일에 임시로 동행합니다.`): Session => (s.party || []).includes(npc) || (s.party || []).length >= PARTY_LIMIT ? s : {
   ...s, party: [...(s.party || []), npc], tempParty: { ...(s.tempParty || {}), [npc]: goal }, tempSince: { ...(s.tempSince || {}), [npc]: playerActs(s) },
-  companions: joinedCompanions(s, npc),
+  companions: s.companions?.[npc] ? s.companions : { ...(s.companions || {}), [npc]: { level: npcLevel(s, npc) || 3, xp: 0 } },
   log: [...s.log, line] };
-// A companion joins at the hero's level, or keeps a higher one it already has (user 2026-12-04: 동료 합류는 주인공 레벨에 맞춰).
-export const joinedCompanions = (s: Session, npc: string) => ({ ...(s.companions || {}), [npc]: { level: Math.max(s.companions?.[npc]?.level ?? npcLevel(s, npc) ?? 3, s.level || 1), xp: s.companions?.[npc]?.xp ?? 0 } });
 // A place's guide is always in that place's sketch, so the story brings them in as it goes (after the wolves, 넬 by the tracks);
 // if the player agrees in a talk they come along like anyone else, for the job the talk settled (joinTemp, dismissTemps).
 export const GUIDES: Record<string, string> = { 그림우드: '넬' };
@@ -1439,12 +1437,15 @@ const ladderFoe = (lv: number): CombatState => {
 // 2026-12-03: 플레이어 100과 반반). Measured per start: at one strength the same boss read 47% for the knight, 86% for 신입 모험가.
 // Fixed for a game, like every foe's numbers.
 const finaleCache = new Map<string, number>();
+// The ladder hero the final boss is an even fight for: Lv.95, down from Lv.100 (user 2026-12-04: 보스 투력 좀 약하게; at 100 a Lv.84
+// hero in the best shop armor stood at 13% even after the ritual).
+const FINALE_LEVEL = 95;
 export const finaleScale = (g: Game, c: CombatState) => {
   const f = findFoe(defaultMapGenre(g), c.npc);
   if (!c.boss || !f?.boss || f.power !== MAX_POWER) return 1;
   const key = JSON.stringify([g.id, g.wizardStart, c.npc, c.level]), hit = finaleCache.get(key);
   if (hit) return hit;
-  const hero = ladderHero(g, MAX_LEVEL), foe = { ...c, enemyHp: c.enemyMaxHp, openCut: 0 };
+  const hero = ladderHero(g, FINALE_LEVEL), foe = { ...c, enemyHp: c.enemyMaxHp, openCut: 0 };
   let lo = 0.5, hi = 8;
   for (let i = 0; i < 12; i++) { const m = (lo + hi) / 2; if (fightSim(g, hero, scaleFoe(foe, m), 800).win > 0.5) lo = m; else hi = m; }
   finaleCache.set(key, (lo + hi) / 2);
@@ -1511,21 +1512,21 @@ export const foeCombat = (t: { npc: string; monster: boolean; level?: number }, 
 // How the fight leans: rounds the foe needs to fell the player over rounds the player needs (>1 favors the player).
 // The 전투력 shown before a fight is the status bar's (user 2026-11-23: one number for "나", 267 on the bar was 237 on the
 // card); both sides stand on one ladder (heroRung), so the stronger one mostly wins.
-// The 권장 전투력 shown for the final boss (tester 2026-12-04): without a ritual, the 전투력 it is set against (finaleScale: the Lv.100 hero wins half).
+// The 권장 전투력 shown for the final boss (tester 2026-12-04): without a ritual, the 전투력 it is set against (finaleScale: the FINALE_LEVEL hero wins half).
 // With a 봉인 의식 in the story, the 전투력 even with the boss once the whole ritual is done (its 전투력 then; user 2026-12-04:
 // 의식했을 때 기준 투력을 권장으로); the dice's bossEdge is not counted on.
 export const bossReady = (g: Game) => {
-  const name = finalBoss(g), foe = name ? findFoe(defaultMapGenre(g), name) : undefined, full = sealLines(g).reduce((n, b) => n + (b.seal || 0), 0), hero = ladderHero(g, MAX_LEVEL);
+  const name = finalBoss(g), foe = name ? findFoe(defaultMapGenre(g), name) : undefined, full = sealLines(g).reduce((n, b) => n + (b.seal || 0), 0), hero = ladderHero(g, FINALE_LEVEL);
   if (!foe || !full) return playerPower(g, hero);
   const c = foeCombat({ npc: foe.name, monster: true }, foe.power, foeLevel(g, hero, foe), !!foe.boss, g);
   return foePower(g, { ...c, enemyMaxHp: Math.max(1, Math.round(c.enemyMaxHp * (1 - full))) });
 };
 // The final boss as it would fight the hero now (the threat card's numbers).
-// Short of the 권장 전투력, the final boss's place is shut, the goal is growing first (growing) and the card says 아직 이릅니다;
-// at it or above, all open (user 2026-12-04: 권장 전투력이 몇인지 알려주고 그 이상부터 갈 수 있다).
-export const bossShort = (g: Game, s: Session) => playerPower(g, s) < bossReady(g);
-export const growGoal = (g: Game) => `힘을 기른다 (권장 전투력 ${formatPower(bossReady(g))})`;
-export const goalShown = (g: Game, s: Session) => s.growing ? growGoal(g) : currentGoalOf(s);
+// Below an even fight with the final boss as it stands now (the ritual done so far counted), its place is shut and the card says
+// 아직 이릅니다. Read by the odds, not by the 전투력 figure: the figure undervalued some gear (권민재 beta 2026-12-04: 18.9k, under
+// the 25.6k 권장, at 78% after the ritual). The 권장 전투력 is what is shown (user 2026-12-04: 권장 전투력이 몇인지 알려주고).
+export const BOSS_EVEN = 0.5;
+export const bossShort = (g: Game, s: Session) => (bossOdds(g, s)?.winRate ?? 1) < BOSS_EVEN;
 // Fewer runs than the card (a rough 승률 is enough for the writer, and it runs every scene: 800 runs took 0.7s).
 // The final boss as fought: what the ritual and the boss rolls took off (fightEdge) already gone from its health.
 export const sealed = (g: Game, s: Session, c: CombatState): CombatState => { const cut = c.npc === finalBoss(g) ? fightEdge(g, { ...s, lastCheck: null }, c.npc).openCut : 0; return cut ? { ...c, enemyMaxHp: Math.max(1, Math.round(c.enemyMaxHp * (1 - cut))), enemyHp: Math.max(1, Math.round(c.enemyMaxHp * (1 - cut))) } : c; };
@@ -1567,6 +1568,11 @@ export const fightSim = (g: Game, s: Session, c: CombatState, runs = 800) => {
 };
 // Below this share of HP the hero drinks a carried potion in a fight (autoBattleStep).
 export const AUTO_POTION_AT = 0.3;
+// At most POTION_LIMIT healing potions in the bag (user 2026-12-04): the shop sells no more, and ones the story or a drop
+// would add past it are left behind (capPotions keeps the first ones).
+export const POTION_LIMIT = 3;
+export const potionsIn = (inv: string[] | undefined, itemInfo?: Session['itemInfo']) => (inv || []).filter(n => healShareOf(n, infoOf(n, itemInfo)) > 0).length;
+export const capPotions = (inv: string[], itemInfo?: Session['itemInfo']) => { let n = 0; return inv.filter(x => healShareOf(x, infoOf(x, itemInfo)) <= 0 || ++n <= POTION_LIMIT); };
 // A foe's blow: FOE_LOW to FOE_LOW + FOE_SPREAD of its damage (average half, as before), FOE_CRIT times on a crit.
 export const FOE_LOW = 0.35, FOE_SPREAD = 0.3, FOE_CRIT = 1.5;
 export const autoBattleStep = (g: Game, s: Session): Session => {
