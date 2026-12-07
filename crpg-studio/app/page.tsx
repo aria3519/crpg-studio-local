@@ -1018,6 +1018,9 @@ export default function Home() {
   const [itemBurst, setItemBurst] = useState<{ name: string; info: ItemInfo; more: number; key: number } | null>(null);
   // The quest-clear window: what was finished this turn and everything it paid out.
   const [questClear, setQuestClear] = useState<QuestClear | null>(null);
+  // The writer stepped out of the story for a player in crisis (Howard Lee 2026-12-05): the game stops until they choose to go on.
+  const [care, setCare] = useState(false);
+  useEffect(() => { if (process.env.NODE_ENV !== 'production' && new URLSearchParams(window.location.search).has('care')) setCare(true); }, []);
   // Every pop-up shows the moment its condition is met, not after the scene is read (user 2026-11-23). One at a time in the
   // same spot (user saw level-up and gear overlap): level, then gear, then reputation, then affection; each timer starts when it
   // shows, and while another waits behind it, it moves on quickly. All wait while the quest-clear window is up; it already lists
@@ -1038,7 +1041,7 @@ export default function Home() {
   // While the story is moving (a reply coming, a scene being read, a talk, fight or roll), the side panel's
   // party invite and stat buttons wait: an invite mid-scene changed the party under a reply being written.
   // A finished talk (only 대화 끝내기 left) no longer holds the panel: the person just talked to can be asked to join (user 2026-11-23).
-  const storyBusy = busy || (!!session.mode && !session.talkEnded) || vnPages.length > 0 || !!diceRoll || !!session.pendingCheck || !!session.threat || !!partyResult || !!questClear;
+  const storyBusy = busy || (!!session.mode && !session.talkEnded) || vnPages.length > 0 || !!diceRoll || !!session.pendingCheck || !!session.threat || !!partyResult || !!questClear || care;
   // Every place the story can name, and what gives one a reason: the recent log, the current goal's steps, where the hero stands.
   const storyPlaces = [...new Set([...(game.maps || []).flatMap(m => m.pins.filter(p => p.kind !== 'exit' && p.kind !== 'event').map(p => p.name)), ...cityPlaces(defaultMapGenre(game)).map(([n]) => n)])];
   const pinOf = (s: Session) => (game.maps || []).find(m => m.id === s.mapId)?.pins.find(p => p.id === s.pinId)?.name || '';
@@ -1363,6 +1366,8 @@ export default function Home() {
       // Locally (dev) every turn goes to .next/turn-records.jsonl; a public beta visitor's goes to beta-data for the dashboard.
       if (publicBeta || process.env.NODE_ENV !== 'production') void fetch(publicBeta ? '/api/beta/record' : '/api/dev/turn-record', { method: 'POST', body: JSON.stringify({ at: new Date().toISOString(), gameId: game.id, session: next, data, message, ctx: { event, diceResult, debug } }) }).catch(() => {});
       const out = applyReply(game, next, data, message, { event, diceResult, debug });
+      // shortcut: the writer's crisis answer is known by the hotline it names (자살예방 상담전화 109); have it write a tag if this misses one.
+      if (/자살\s*예방|상담\s*전화\W*109/.test(JSON.stringify([data.line, data.parts, data.text]))) setCare(true);
       if (out.notice) setAffBurst({ lines: out.notice.split(' · '), key: Date.now() });
       if (out.repBurst) setRepBurst({ ...out.repBurst, key: Date.now() });
       // The ending turn's goals close under GAME CLEAR, without a quest clear window of their own (user 2026-12-03).
@@ -2038,6 +2043,7 @@ export default function Home() {
     {/* Once the ending is written; 엔딩 보기 opens the ending scene (the last one the writer wrote, so a reloaded save shows it too). */}
     {(clearPreview || view === 'play' && session.goalCompleted && !busy) && !clearClosed && <GameClear game={game.name || ''} boss={finalBoss(game) || ''} level={session.level || 1} acts={playerActs(session)} gold={session.characterGold ?? 0} onFeedback={publicBeta ? () => { setClearClosed(true); setFeedbackOpen(true); } : undefined} onClose={() => { setClearClosed(true); const items = groupLog(session.log), at = items.map(it => it.kind === 'entry' && /^GM:/.test(it.entry)).lastIndexOf(true); if (at >= 0) { setFreshFrom(at); setReadDone(''); setVnPage(0); } }}/>}
     {view === 'play' && session.goalCompleted && clearClosed && !busy && vnPages.length === 0 && (() => { const last = groupLog(session.log).filter(it => it.kind === 'entry' && /^GM:/.test(it.entry)).at(-1); const epilogue = last && last.kind === 'entry' ? toPages(last.entry.replace(/^GM:\s*/, '')).at(-1)?.text : undefined; return <EndingScreen game={game} session={session} epilogue={epilogue} onNew={newGame} onLeave={() => { if (publicBeta) { setView('library'); return; } setView('edit'); setTab('prompt'); }} leaveLabel={publicBeta ? '게임 목록으로' : '스튜디오로 돌아가기'} onFeedback={publicBeta ? () => setFeedbackOpen(true) : undefined}/>; })()}
+    {care && <div className="battleResultBackdrop" role="alertdialog" aria-modal="true" aria-labelledby="care-title"><div className="battleResultModal"><h2 id="care-title">잠시 게임을 멈췄습니다</h2><p>힘든 마음을 이야기해 주셔서 고맙습니다. 혼자 견디지 않으셨으면 좋겠습니다.</p><p>지금 위험하다면 <b>119</b>, 이야기할 곳이 필요하면 자살예방 상담전화 <b>109</b>(24시간)에 연락해 주세요.</p><button type="button" className="btn primary" autoFocus onClick={() => setCare(false)}>게임으로 돌아가기</button></div></div>}
     {ask && <ConfirmBox ask={ask} onAnswer={yes => { setAsk(null); ask.done(yes); }}/>}
     {lost && <div className="battleResultBackdrop" role="alertdialog" aria-modal="true" aria-labelledby="lost-title"><div className="battleResultModal lose"><span className="battleResultIcon"><RotateCcw size={28} className="spinSlow"/></span><h2 id="lost-title">서버와 연결이 끊겼습니다</h2><p>진행을 멈춰 두었습니다. 방금 행동은 아직 반영되지 않았고 턴도 쓰지 않았습니다.</p><p>서버가 돌아오면 자동으로 이어서 진행합니다.</p></div></div>}
     {feedbackOpen && <FeedbackDialog gameId={view === 'play' ? game.id : ''} snapshot={view === 'play' ? { level: session.level || 1, goal: shownGoal, log: session.log.slice(-15) } : undefined} onClose={() => setFeedbackOpen(false)} />}
