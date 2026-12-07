@@ -6,6 +6,7 @@ import type { GmBody, GmState } from '../../../_lib/game/gm-contract';
 import { FOREIGN_SCRIPT, knownName, VOICE_LENGTH, sentences, repeats, addressesIn, type NpcSheet, type Profile } from './speech';
 import { namesFoe } from '../../../_lib/monsters';
 import { splitTail } from './parse';
+import { questStakes } from '../../../_lib/game/core';
 import { POWER_TIERS, MAX_POWER } from '../../../_lib/progression';
 import { appendFileSync } from 'fs';
 import path from 'path';
@@ -19,11 +20,13 @@ type Ctx = {
 // read again (a paid tip charged twice, 2026-11-26). Older replies (recorded turns) carry goldDelta.
 const isHero = (who: unknown) => typeof who === 'string' && /주인공|플레이어|당신/.test(who);
 const bare = (v: string) => v.replace(/[^\p{L}\p{N}]/gu, '');
-export const goldOf = (data: Record<string, unknown>, said: string) => {
-  const here = bare(said);
+// Capped at the biggest goal pay for the hero's level (decisive): a flat -1000~+500 cut a Lv.67 hero's amounts to exactly those
+// numbers (Howard Lee 2026-12-05: 골드 -1000, +500 with no reason given).
+export const goldOf = (data: Record<string, unknown>, said: string, level = 1) => {
+  const here = bare(said), cap = questStakes('decisive', level).gold;
   const moves = Array.isArray(data.goldMoves) ? (data.goldMoves as Record<string, unknown>[]).filter(m => m && Number(m.amount) > 0 && typeof m.words === 'string' && bare(m.words) && here.includes(bare(m.words)) && isHero(m.from) !== isHero(m.to)) : null;
   const moved = moves ? moves.reduce((sum, m) => sum + (isHero(m.to) ? 1 : -1) * Math.round(Number(m.amount)), 0) : Number(data.goldDelta);
-  return Number.isFinite(moved) ? Math.max(-1000, Math.min(500, Math.round(moved))) : 0;
+  return Number.isFinite(moved) ? Math.max(-cap, Math.min(cap, Math.round(moved))) : 0;
 };
 export function checkReply(c: Ctx) {
   const { state, data, body, mode, fixedVoices, sheets, partner, profiles, itemUse, talkWritten, lastReply, talkTurns, history } = c;
@@ -53,7 +56,7 @@ export function checkReply(c: Ctx) {
   const trained = !mode && Array.isArray(data.trained) ? data.trained.filter((id: unknown): id is string => typeof id === 'string' && trainableIds.includes(id)).slice(0, 2) : [];
   const xpGain = typeof data.xpGain === 'string' && ['minor', 'deed', 'event'].includes(data.xpGain) ? data.xpGain : '';
   const reputationDelta = typeof data.reputationDelta === 'number' && Number.isFinite(data.reputationDelta) ? Math.max(-5000, Math.min(5000, Math.round(data.reputationDelta))) : 0;
-  const goldDelta = goldOf(data, [body.action, splitTail(String(body.sceneText || ''))[0], data.text, data.line].map(v => String(v || '')).join('\n'));
+  const goldDelta = goldOf(data, [body.action, splitTail(String(body.sceneText || ''))[0], data.text, data.line].map(v => String(v || '')).join('\n'), Number(state.level) || 1);
   const profileNames = Array.isArray(state.npcProfiles) ? state.npcProfiles.map((p: { name?: unknown }) => String(p?.name || '')) : [];
   const cast = [...new Set([...profileNames, ...(Array.isArray(state.knownNpcs) ? state.knownNpcs.map(String) : [])])].filter(Boolean);
   // Only this world's people (the ones with portraits) go on stage or into the relations; a name made up in a scene does not

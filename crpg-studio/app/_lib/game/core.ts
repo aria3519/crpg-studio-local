@@ -374,7 +374,7 @@ export type DirectorNotes = { fixes: string[]; upTo: number; at: number; hooks?:
 // choiceDest: where each action on offer goes, as the bookkeeper read it ('' stays); the game moves by it (page.tsx routeOf).
 // choiceTalk: who each action on offer speaks to, as the bookkeeper read it ('' nobody); the play screen opens that talk.
 // choiceFight: who each action on offer attacks ('' nobody), as the bookkeeper read it; the play screen opens that fight.
-export type Session = { settled?: string[]; npcSeen?: Record<string, string>; choiceDest?: Record<string, string>; choiceTalk?: Record<string, string>; choiceFight?: Record<string, string>; task?: { text: string; at: number }; delivered?: string[]; beatNotes?: Record<string, string>; newsSent?: string[]; statPoints?: number; talkTask?: string; likedAt?: Record<string, number>; tempSince?: Record<string, number>; tempPending?: { npc: string; goal: string }; talkJoin?: boolean; tempParty?: Record<string, string>; echoes?: { text: string; at: number }[]; bossEdge?: number; placeArrive?: Record<string, string>; shownNext?: string[]; storyPoints?: number; bossDown?: boolean; storyNpcs?: { goal: string; names: string[] }; runId?: string; typed?: boolean; talkNext?: string; talkChoices?: string[]; talkPurpose?: { npc: string; action: string; sought?: boolean }; heroRegister?: Record<string, { first: Register; now: Register }>; termsSaid?: boolean; storyPlan?: string; focus?: string; focusAt?: number; placeSeedsV?: number; placeSeeds?: Record<string, string>; npcCards?: Record<string, string>; directorNotes?: DirectorNotes; metNpcs?: string[]; clashed?: Record<string, number>; talkEnded?: boolean; talkAccept?: string; mana?: number; recentFoes?: string[]; scenePlace?: string; lastEventXp?: number; revivals?: number; rewind?: Session; savePoint?: boolean; itemInfo?: Record<string, ItemInfo>; equipped?: Equipped; lastInterference?: number; training?: Record<string, number>; threat?: Threat;  dead?: boolean /* saves from before 2026-11-23 only: they wake at HP 1 on load */; memory?: StoryMemory; npcVoices?: Record<string, string>; npcNotes?: Record<string, string>; quests?: string[]; questGivers?: Record<string, string>;  npcCombat?: Record<string, { hp: number; dc: number; damage: number; power?: number }>; level?: number; xp?: number; npcPower?: Record<string, number>; companions?: Record<string, { level: number; xp: number }>; reputation?: number; party?: string[];currentGoal?: string; goalCompleted?: boolean; relationships?: Relationship[]; suggestedActions?: string[]; pendingCheck?: DiceCheck | null; lastCheck?: DiceResult | null; characterValues?: Record<string,string>; characterEquipment?: Record<string,string>; characterGold?: number; mapId?: string; pinId?: string; gameId: string; x: number; y: number; hp: number; roll: number | null; log: string[]; inventory?: string[]; flags?: string[]; triggeredEvents?: string[]; activeImageKey?: string; sceneNpcs?: string[]; handledNpcs?: string[]; mode?: 'talk' | 'combat'; talkNpc?: string; combat?: CombatState | null; travel?: {mapId:string; destinationId:string; remaining:number; total:number} };
+export type Session = { turns?: number; settled?: string[]; npcSeen?: Record<string, string>; choiceDest?: Record<string, string>; choiceTalk?: Record<string, string>; choiceFight?: Record<string, string>; task?: { text: string; at: number }; delivered?: string[]; beatNotes?: Record<string, string>; newsSent?: string[]; statPoints?: number; talkTask?: string; likedAt?: Record<string, number>; tempSince?: Record<string, number>; tempPending?: { npc: string; goal: string }; talkJoin?: boolean; tempParty?: Record<string, string>; echoes?: { text: string; at: number }[]; bossEdge?: number; placeArrive?: Record<string, string>; shownNext?: string[]; storyPoints?: number; bossDown?: boolean; storyNpcs?: { goal: string; names: string[] }; runId?: string; typed?: boolean; talkNext?: string; talkChoices?: string[]; talkPurpose?: { npc: string; action: string; sought?: boolean }; heroRegister?: Record<string, { first: Register; now: Register }>; termsSaid?: boolean; storyPlan?: string; focus?: string; focusAt?: number; placeSeedsV?: number; placeSeeds?: Record<string, string>; npcCards?: Record<string, string>; directorNotes?: DirectorNotes; metNpcs?: string[]; clashed?: Record<string, number>; talkEnded?: boolean; talkAccept?: string; mana?: number; recentFoes?: string[]; scenePlace?: string; lastEventXp?: number; revivals?: number; rewind?: Session; savePoint?: boolean; itemInfo?: Record<string, ItemInfo>; equipped?: Equipped; lastInterference?: number; training?: Record<string, number>; threat?: Threat;  dead?: boolean /* saves from before 2026-11-23 only: they wake at HP 1 on load */; memory?: StoryMemory; npcVoices?: Record<string, string>; npcNotes?: Record<string, string>; quests?: string[]; questGivers?: Record<string, string>;  npcCombat?: Record<string, { hp: number; dc: number; damage: number; power?: number }>; level?: number; xp?: number; npcPower?: Record<string, number>; companions?: Record<string, { level: number; xp: number }>; reputation?: number; party?: string[];currentGoal?: string; goalCompleted?: boolean; relationships?: Relationship[]; suggestedActions?: string[]; pendingCheck?: DiceCheck | null; lastCheck?: DiceResult | null; characterValues?: Record<string,string>; characterEquipment?: Record<string,string>; characterGold?: number; mapId?: string; pinId?: string; gameId: string; x: number; y: number; hp: number; roll: number | null; log: string[]; inventory?: string[]; flags?: string[]; triggeredEvents?: string[]; activeImageKey?: string; sceneNpcs?: string[]; handledNpcs?: string[]; mode?: 'talk' | 'combat'; talkNpc?: string; combat?: CombatState | null; travel?: {mapId:string; destinationId:string; remaining:number; total:number} };
 export type View = 'library' | 'edit' | 'play';
 export type Tab = 'prompt' | 'map' | 'assets' | 'settings' | 'register';
 export const initial: Game = { characterConfig: defaultCharacterConfig(), showHpBar: true, showEquipment: true, showDice: true, startingEquipment: '낡은 검, 가죽 갑옷, 회복 물약', playMode: 'single', minPlayers: 2, maxPlayers: 4, id: 'sample', name: '잊혀진 던전', description: '고대 유적을 탐험하는 판타지 TRPG', world: '고대 왕국의 유적이 발견되었다. 플레이어는 유적을 탐험하는 모험가다.', rules: 'D20 판정. 10 이상 보통 성공, 15 이상 어려운 성공. 같은 맵 안에서는 장소를 자유롭게 선택하고 다른 맵으로는 포탈을 통해 이동한다. 전투 및 아이템 사용은 추후 규칙 모듈로 확장.', gm: '몰입감 있는 한국어 판타지 TRPG GM. 플레이어의 행동을 임의로 확정하지 말고 결과를 설명한다.', hp: 100, size: 7, created: 0, prompt: '고대 왕국의 유적이 발견되었다. 플레이어는 유적을 탐험하는 모험가다.\nD20 판정을 사용한다.\nGM은 플레이어의 행동을 임의로 확정하지 않는다.', assets: [], imageRows: [], imageColumns: [], imageCells: [], mapImage: '', registrationDescription: '', genre: 'RPG / 탐험', gameType: 'RPG / 탐험', cooperation: '협동', progression: '턴제', playTime: '장기 캠페인', hashtags: [], audience: '전체 이용가' };
@@ -467,7 +467,9 @@ export const REVIVE_CHANCES = [0.3, 0.15, 0.05];
 // a moment the writer marked as mattering (savePoint, turn.ts), exactly as it was; the point stays for the next fall.
 // Before the first save point the hero comes to at HP 1 (user 2026-11-27: no random toll of turns, gold or an item).
 export const defeatCost = (_g: Game, s: Session): { session: Session; lost: string; back?: boolean } => {
-  if (s.rewind) return { session: { ...s.rewind, revivals: s.revivals, rewind: s.rewind, log: [...s.rewind.log, '시스템: 쓰러지는 순간 시간이 거꾸로 흐릅니다 — 마지막 기록 지점으로 돌아왔습니다.'] }, lost: '', back: true };
+  // The lost fight's own end lines stay in the log (Howard Lee 2026-12-05: two defeats were gone from the record).
+  const lostLines = (log: string[]) => log.filter(l => /^(전투: 패배 —|시스템: 전투 종료 — 패배)/.test(l)).slice(-2);
+  if (s.rewind) return { session: { ...s.rewind, revivals: s.revivals, turns: s.turns, rewind: s.rewind, log: [...s.rewind.log, ...lostLines(s.log.slice(s.rewind.log.length)), '시스템: 쓰러지는 순간 시간이 거꾸로 흐릅니다 — 마지막 기록 지점으로 돌아왔습니다.'] }, lost: '', back: true };
   return { session: { ...s, hp: 1 }, lost: '' };
 };
 export const AWAKEN_LEVELS = 5;
@@ -518,7 +520,7 @@ export const guideOf = (g: Game, s: Session, place: string) => { const guide = G
 // Someone who came along for one job goes home TEMP_MIN_ACTS actions after it is no longer open (G53, as before 09b8466; user
 // 2026-11-27: they join for the job the talk settled "and leave when it is done"). The writer's [떠남] can send anyone off sooner.
 export const TEMP_MIN_ACTS = 3;
-const stillOpen = (s: Session, goal: string) => questsOf(s).includes(goal) || s.task?.text === goal;
+const stillOpen = (s: Session, goal: string) => questsOf(s).some(q => q === goal || alikeQuest(q, goal)) || s.task?.text === goal;
 export const dismissTemps = (s0: Session): Session => {
   // tempPending only in saves from before companions joined at once.
   const s: Session = s0.tempPending ? joinTemp({ ...s0, tempPending: undefined }, s0.tempPending.npc, s0.tempPending.goal) : s0;
@@ -857,8 +859,8 @@ export const storyPointsOf = (g: Game, quests: string[]) => {
 export const storyProgress = (g: Game, s: Session) => {
   if (!finalBoss(g)) return undefined;
   const total = STORY_TOTAL;
-  // The ending shows the story as it stood before the final boss (user 2026-12-03: 80% jumped to 100%, and the level with it).
-  const done = Math.min(total, s.storyPoints || 0);
+  // The final boss down fills the bar (user 2026-12-07; Howard Lee: ended at 80%); the level stays where the boss found it (user 2026-12-03).
+  const done = s.bossDown || s.goalCompleted ? total : Math.min(total, s.storyPoints || 0);
   return { done, total, percent: Math.round(done / total * 100) };
 };
 // After a turn: the points for the goals finished, and the finale (the final boss) opened as the
@@ -1234,7 +1236,7 @@ export const RANK_FLOORS = [0, 100, 500, 2000, 5000, 15000];
 export const regionOpen = (g: Game, s: Session, r: { minRank?: number; minAct?: number }) => Math.max(0, s.reputation || 0) >= RANK_FLOORS[r.minRank || 0] && chaptersOpen(g, s) >= (r.minAct || 0);
 export const ALL_REGION_QUESTS = REGION_QUESTS;
 export const regionQuestsOf = (g: Game) => ALL_REGION_QUESTS.filter(r => r.genre === defaultMapGenre(g));
-// Where each story person is: where the writer last put them (npcSeen), else their home spot (PLACE_NPCS).
+// Where each story person is: where the writer last put them (npcSeen) while the hero is in that city, else their home spot (PLACE_NPCS).
 const homeOf = (n: string) => Object.entries(PLACE_NPCS).find(([, people]) => people.includes(n))?.[0] || '';
 // Where a goal's next line meets someone (a talk, a duel, a scene with them) is where they stand (G51, as before ab2bf8a).
 const dueTalks = (g: Game, s: Session) => {
@@ -1251,7 +1253,12 @@ export const npcWhereabouts = (g: Game, s: Session): Record<string, string> => {
   // While a goal's next line meets someone somewhere (G51), they are there: met before at home, they stayed there and the line
   // could not happen (해신의 섬's 바레나 at 7번 부두; 결전 함대's 에드리아 at 북문 초소, 2026-12-03 data check). Otherwise where
   // the writer last put them, else home.
-  for (const n of new Set([...Object.values(PLACE_NPCS).flat(), ...Object.keys(due)])) out[n] = due[n]?.[0] || s.npcSeen?.[n] || homeOf(n);
+  // Last seen holds while the hero is still in that city (or at that place); once the hero has gone elsewhere they are back home,
+  // with their jobs: 에드리아 stayed at 사레타 after the escort and her 트롤 의뢰 was gone from 레븐홀트 (Howard Lee 2026-12-05).
+  const cityOf = (p: string) => cityPlaces('fantasy').find(([n]) => n === p)?.[1] || p;
+  const map = (g.maps || []).find(m => m.id === s.mapId), heroAt = new Set([map?.name, map?.pins.find(p => p.id === s.pinId)?.name, s.scenePlace].filter((p): p is string => !!p).map(cityOf));
+  const seen = (n: string) => { const p = s.npcSeen?.[n]; return p && heroAt.has(cityOf(p)) ? p : ''; };
+  for (const n of new Set([...Object.values(PLACE_NPCS).flat(), ...Object.keys(due)])) out[n] = due[n]?.[0] || seen(n) || homeOf(n);
   return out;
 };
 export const regionWhere = (g: Game, s: Session) => { const map = (g.maps || []).find(m => m.id === s.mapId); const pin = map?.pins.find(p => p.id === s.pinId); return `${map?.name || ''} ${pin?.name || ''} ${s.scenePlace || ''}`; };
@@ -1274,6 +1281,9 @@ export const promptUpToAct = (prompt: string, done: number) => prompt.split('\n'
   return [line];
 }).join('\n');
 export const playerActs = (s: Session) => s.log.filter(e => e.startsWith('플레이어:')).length;
+// Turns played in this run: every writer reply, talk lines included (the ending card showed 플레이어 lines only, Howard Lee 2026-12-05).
+// Saves from before the count start from their 플레이어 lines.
+export const turnsPlayed = (s: Session) => s.turns ?? playerActs(s);
 // People's own prepared stories (넬 → 넬의 마지막 사냥) for those the player has met: the director names one as a goal instead
 // of improvising a hunt with no answer (11 actions chasing boars and hedgehogs for 넬's monster, 2026-11-17). Rank doesn't
 // gate them here: once the story has started in play, it runs on its prepared steps.
@@ -1534,11 +1544,9 @@ export const bossReady = (g: Game) => {
   return foePower(g, { ...c, enemyMaxHp: Math.max(1, Math.round(c.enemyMaxHp * (1 - full))) });
 };
 // The final boss as it would fight the hero now (the threat card's numbers).
-// Below an even fight with the final boss as it stands now (the ritual done so far counted), its place is shut and the card says
-// 아직 이릅니다. Read by the odds, not by the 전투력 figure: the figure undervalued some gear (권민재 beta 2026-12-04: 18.9k, under
-// the 25.6k 권장, at 78% after the ritual). The 권장 전투력 is what is shown (user 2026-12-04: 권장 전투력이 몇인지 알려주고).
-export const BOSS_EVEN = 0.5;
-export const bossShort = (g: Game, s: Session) => (bossOdds(g, s)?.winRate ?? 1) < BOSS_EVEN;
+// Under the 권장 전투력 (bossReady) the final boss's place is shut and the card says 아직 이릅니다: the number the window shows
+// is the one that decides (Howard Lee 2026-12-05: told 24.3k, let in at 20.8k by the old 승률 gate; user 2026-12-07: 전투력 기준만).
+export const bossShort = (g: Game, s: Session) => playerPower(g, s) < bossReady(g);
 // Fewer runs than the card (a rough 승률 is enough for the writer, and it runs every scene: 800 runs took 0.7s).
 // The final boss as fought: what the ritual and the boss rolls took off (fightEdge) already gone from its health.
 export const sealed = (g: Game, s: Session, c: CombatState): CombatState => { const cut = c.npc === finalBoss(g) ? fightEdge(g, { ...s, lastCheck: null }, c.npc).openCut : 0; return cut ? { ...c, enemyMaxHp: Math.max(1, Math.round(c.enemyMaxHp * (1 - cut))), enemyHp: Math.max(1, Math.round(c.enemyMaxHp * (1 - cut))) } : c; };
@@ -1561,7 +1569,9 @@ export const fightSim = (g: Game, s: Session, c: CombatState, runs = 800) => {
   let wins = 0, lost = 0, dealt = 0, taken = 0, rounds = 0;
   const start = Math.max(1, s.hp);
   // The same dice every time for the same fight (5th test 2026-11-29): fresh dice read one 73% fight as 77% (승산 있음) and then 71% (위험).
-  let seed = [...key].reduce((h, ch) => Math.imul(h ^ ch.charCodeAt(0), 16777619), 2166136261) >>> 0;
+  // One dice row for every hero and foe, not one per fight: dice drawn from the key moved 전투력 ±8% with each level, so a
+  // level-up could lower it (Howard Lee 2026-12-05: Lv.81→82, 18.1k→16.7k). A stronger hero on the same dice never fares worse.
+  let seed = 2166136261;
   const dice = Math.random;
   Math.random = () => { seed = (seed + 0x6D2B79F5) >>> 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   try {

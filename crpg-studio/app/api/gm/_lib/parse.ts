@@ -70,6 +70,8 @@ const readTags = (tail: string, data: any, seen: string[]) => {
   // Money and things are the writer's too: the game adds the gold up (goldOf caps it) and grades the items.
   data.goldMoves = null;
   data.goldDelta = tagsOf(tail, '골드').reduce((t, [v]) => t + signed(v), 0);
+  // The writer's 까닭 ("[골드: -40 | 뱃삯]") goes into the record with the amount.
+  data.goldWhy = tagsOf(tail, '골드').map(t => t[1] || '').filter(Boolean).join(', ').slice(0, 60);
   data.addItems = tagsOf(tail, '얻음').map(([name = '', kind = '', desc = '']) => ({ name, kind: KIND[kind] || 'item', desc })).filter(x => x.name).slice(0, 5);
   data.removeItems = tagsOf(tail, '잃음').map(t => t[0]).filter(Boolean).slice(0, 5);
 };

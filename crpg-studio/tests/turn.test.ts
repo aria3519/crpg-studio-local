@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { applyReply, type TurnContext } from '../app/_lib/game/turn';
-import { makeSession, joinedCompanions, sealCut, bossWaits, registerFor, type Register, NPC_LOOKS, withRealm, withSettled, renamePlaces, metNames, foundHere, routeFor, bestGear, growStats, heroFits, relationOf, spendStat, growthFields, playerPower, fightOdds, foeCombat, gmGoal, storyStatus, preparedGoal, offerableJobs, currentGoalOf, guideOf, personalStories, joinTemp, playerActs, dismissTemps, maxHpOf, refitHp, storyFoes, writerFoes, storyProgress, withStory, finalBoss, finaleQuest, bossPlace, foeLevel, defaultMapGenre, npcWhereabouts, goalPath, mapRoute, reachablePins, asideClue, questWeight, applyQuests, questsOf, checkDc, impactOf, fightEdge, storyFights, sellJunk, junkOf, rollOutcome, type Game, type Session, chaptersOpen, promptUpToAct, regionQuestsOf, bossOpen, storyPointsOf, alikeQuest, gritOf, maxManaOf, autoBattleStep, finisherOf, defeatCost, passedBy, joinNeed, withXp, beatNamed, blankQuote, searchHere } from '../app/_lib/game/core';
+import { makeSession, joinedCompanions, sealCut, bossWaits, registerFor, type Register, NPC_LOOKS, withRealm, withSettled, renamePlaces, metNames, foundHere, routeFor, bestGear, growStats, heroFits, relationOf, spendStat, growthFields, playerPower, fightOdds, foeCombat, gmGoal, storyStatus, preparedGoal, offerableJobs, currentGoalOf, guideOf, personalStories, joinTemp, playerActs, dismissTemps, maxHpOf, refitHp, storyFoes, writerFoes, storyProgress, withStory, finalBoss, finaleQuest, bossPlace, foeLevel, defaultMapGenre, npcWhereabouts, goalPath, mapRoute, reachablePins, asideClue, questWeight, applyQuests, questsOf, checkDc, impactOf, fightEdge, storyFights, sellJunk, junkOf, rollOutcome, type Game, type Session, chaptersOpen, promptUpToAct, regionQuestsOf, bossOpen, storyPointsOf, alikeQuest, gritOf, maxManaOf, autoBattleStep, finisherOf, defeatCost, passedBy, joinNeed, withXp, beatNamed, blankQuote, searchHere, bossShort, bossReady, questStakes } from '../app/_lib/game/core';
 import { knownName } from '../app/api/gm/_lib/speech';
 import { takeSettled, splitTail } from '../app/api/gm/_lib/parse';
 import { alignEngineRules, DEATH_RULE } from '../app/_lib/engine-rules';
@@ -78,7 +78,9 @@ test('whereabouts come from the story data', () => {
   assert.equal(npcWhereabouts(g, cart)['오틸리에 마른'], '사레타');
   assert.equal(at['오틸리에 마른'], '상인 주거지');
   // Where someone was last seen holds (6th playtest: 에드리아, met in a talk at 7번 부두, went back home in the choices).
-  assert.equal(npcWhereabouts(g, { log: [], npcSeen: { '에드리아 하르트': '7번 부두' } } as unknown as Session)['에드리아 하르트'], '7번 부두');
+  assert.equal(npcWhereabouts(g, { log: [], scenePlace: '사레타', npcSeen: { '에드리아 하르트': '7번 부두' } } as unknown as Session)['에드리아 하르트'], '7번 부두');
+  // Once the hero has left that city she is back home with her jobs (Howard Lee 2026-12-05: 트롤 의뢰 gone from 레븐홀트).
+  assert.equal(npcWhereabouts(g, { log: [], scenePlace: '북문 초소', npcSeen: { '에드리아 하르트': '7번 부두' } } as unknown as Session)['에드리아 하르트'], '북문 초소');
   const t0 = turns[0], pin = (g.maps || []).flatMap(m => m.pins.map(p => ({ mapId: m.id, pinId: p.id, name: p.name }))).find(p => p.name === '사레타')!;
   const talk: Session = { ...structuredClone(t0.session), mode: 'talk', talkNpc: '에드리아 하르트', mapId: pin.mapId, pinId: pin.pinId, scenePlace: '7번 부두' };
   const after = applyReply(g, talk, { line: '사레타에 왔습니다.', choices: [] }, '대화-나: 오셨군요').session;
@@ -248,7 +250,7 @@ test('the boss story line opens the final boss; other goals fill the bar', () =>
   assert.ok(!storyFoes(g, { ...there, storyPoints: total, log: s.log }).now.includes(finalBoss(g)!), '100% by side goals opened the boss');
   const r = run({ ...t0, session: { ...late, bossDown: true } });
   assert.equal(r.session.goalCompleted, true);
-  assert.equal(storyProgress(g, r.session)!.percent, storyProgress(g, late)!.percent, 'the ending keeps the bar where the final boss found it');
+  assert.equal(storyProgress(g, r.session)!.percent, 100, 'the final boss down fills the bar');
   assert.equal(r.session.level, late.level, 'the ending keeps the level where the final boss found it');
   const boss = foesOf(defaultMapGenre(g)).find(x => x.name === finalBoss(g))!;
   assert.equal(foeLevel(g, late, boss), levelForTier(boss.power), "the final boss keeps its own level");
@@ -406,6 +408,11 @@ test('one place decides a move: walks in town, pins with the spot, refusals, and
   const res = applyReply(g, { ...s0, scenePlace: '진흙 골목' }, { text: '【북문 초소 · 낮】\n\n당신은 초소를 나섭니다.', choices: ['장물아비를 찾는다'] }, '조사한다').session;
   assert.equal(res.scenePlace, '진흙 골목', 'the writer\'s heading never moves the player');
 });
+test('a level-up never lowers 전투력 (Howard Lee 2026-12-05: Lv.81→82, 18.1k→16.7k)', () => {
+  const t0 = turns.find(x => x.name.includes('다이어울프'))!, g = gameOf(t0.gameId), s = structuredClone(t0.session);
+  const powers = [70, 75, 80, 81, 82, 83, 84, 88].map(level => playerPower(g, { ...s, level }));
+  powers.slice(1).forEach((p, i) => assert.ok(p >= powers[i], `Lv step ${i}: ${powers[i]} → ${p}`));
+});
 test('auto-play puts on carried gear only when it raises 전투력', () => {
   const t0 = turns.find(x => x.name.includes('다이어울프'))!, g = gameOf(t0.gameId);
   const s0 = { ...structuredClone(t0.session), equipped: { weapon: '낡은 롱소드' }, inventory: ['낡은 롱소드', '좋은 검', '나쁜 검', '가죽 갑옷'],
@@ -454,6 +461,9 @@ test('the story may run ahead of its order: the next step\'s foe is fought at th
   assert.equal(defeatCost(g, { ...poor, characterGold: 9 }).session.characterGold, 9, 'no toll of gold');
   const back = defeatCost(g, { ...poor, log: [...poor.log, '플레이어: 간다', '플레이어: 싸운다'], rewind: poor });
   assert.ok(back.back && back.session.log.length === poor.log.length + 1 && back.session.rewind === poor, 'turned back to the saved moment, which stays');
+  const lostBack = defeatCost(g, { ...poor, log: [...poor.log, '플레이어: 싸운다', '전투: 패배 — 구울에게 쓰러졌다', '시스템: 전투 종료 — 패배'], rewind: poor, turns: 9 });
+  assert.equal(lostBack.session.turns, 9, 'turns played are not rewound');
+  assert.deepEqual(lostBack.session.log.slice(poor.log.length, -1), ['전투: 패배 — 구울에게 쓰러졌다', '시스템: 전투 종료 — 패배'], 'the defeat stays in the record (Howard Lee 2026-12-05)');
   // Someone walked past stays passed by here until the hero speaks to them again (실바엘 blocked the way three times, 2026-11-23).
   const ignored = { ...s0, handledNpcs: ['실바엘'], log: [...s0.log, '시스템: 실바엘을 무시하고 지나쳤습니다.'] };
   assert.deepEqual(passedBy(ignored), ['실바엘']);
@@ -575,6 +585,13 @@ test('someone who agreed to come along joins at once for any job', () => {
   assert.deepEqual(dismissTemps({ ...along, tempSince: { '브리아': playerActs(base) - 3 } }).party, [], 'the job (no open goal) done 3 actions ago: she goes home (G53)');
   assert.deepEqual(dismissTemps({ ...along, quests: ['들것 옮기기'], tempSince: { '브리아': playerActs(base) - 3 } }).party, ['브리아'], 'her job still open: she stays');
   assert.deepEqual(dismissTemps({ ...base, tempPending: { npc: '넬', goal: '발자국 추적하기' } }).party, ['넬'], 'an old save joins too');
+  // Howard Lee 2026-12-05: 에드리아 left before the boss; her job counts as open while a goal worded like it is on the list.
+  const boss = joinTemp(base, '에드리아 하르트', '가라앉은 등대에서 고룡 쓰러뜨리기');
+  assert.deepEqual(dismissTemps({ ...boss, quests: ['가라앉은 등대에서 고룡을 쓰러뜨리기'], tempSince: { '에드리아 하르트': -99 } }).party, ['에드리아 하르트'], 'the boss goal still open: she stays');
+});
+test('the final boss is shut by 전투력 alone, the number the window shows', () => {
+  const g = gameOf(turns[0].gameId), s = { ...structuredClone(turns[0].session), party: [] };
+  assert.equal(bossShort(g, s), playerPower(g, s) < bossReady(g));
 });
 
 test('넬 is always in 그림우드 sketch; once she agrees in a talk she comes along for that job like anyone else', () => {
@@ -830,6 +847,8 @@ test('playtest 1119: the numbers are the game\'s (no second hit after a won figh
   assert.equal(goldOf({ goldMoves: [{ from: '주인공', to: '핍', amount: 3, words: '3골드 드릴게요' }] }, '좋아요, 3골드 드릴게요.'), -3);
   assert.equal(goldOf({ goldMoves: [{ from: '주인공', to: '핍', amount: 3, words: '' }] }, '3골드 드릴게요'), 0, 'a move with no words from the scene is not read from it');
   assert.equal(goldOf({ goldDelta: -40 }, ''), -40, 'older replies still read');
+  assert.equal(goldOf({ goldDelta: -5000 }, '', 67), -questStakes('decisive', 67).gold, 'capped at the biggest goal pay for the level');
+  assert.equal(goldOf({ goldDelta: -1500 }, '', 67), -1500, 'a Lv.67 hero paying 1500 is no longer cut to -1000');
   const early = playtest('gold -2');
   const pay = playtest('pays 3 gold');
   assert.equal(replay(pay).session.characterGold, (pay.session.characterGold ?? 0) - 3, 'paid in the player\'s own words');
