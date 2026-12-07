@@ -187,9 +187,12 @@ export function applyReply(game: Game, current: Session, data: any, message: str
     const affectionNotes = relationships.flatMap(p => { const before = (current.relationships || []).find(r => r.id === p.id); const diff = before ? p.affection - before.affection : p.affection; return diff ? [`${p.name} ${before ? '호감도' : '첫인상'} ${diff > 0 ? '+' : ''}${diff} (${attitudeTier(p.affection).label})`] : []; });
     if (affectionNotes.length) fx.notice = affectionNotes.join(' · ');
     const reputation = clampReputation((current.reputation || 0) + repDelta);
-    // A goal's purse is the game's; the writer's [골드] is only what the scene itself moved (a trade, a bribe). Never below 0.
+    // The writer's [골드] is what the scene moved (a trade, a bribe, a fee handed over). A goal closed in a turn where money came in
+    // was paid by that, the amount agreed in the story; the game's purse only when none did (user 2026-12-07: 말라키아 handed the
+    // agreed 2 and the game added its 10). shortcut: two goals closed in one turn, one paid in the scene, leaves the other unpaid. Never below 0.
     const goldBefore = current.characterGold ?? startGold(game);
-    const goldDelta = Math.max(-goldBefore, (typeof data.goldDelta === 'number' && Number.isFinite(data.goldDelta) ? Math.round(data.goldDelta) : 0) + questSum('gold'));
+    const sceneGold = typeof data.goldDelta === 'number' && Number.isFinite(data.goldDelta) ? Math.round(data.goldDelta) : 0;
+    const goldDelta = Math.max(-goldBefore, sceneGold + (sceneGold > 0 ? 0 : questSum('gold')));
     const characterGold = goldBefore + goldDelta;
     // A big deed gets its own fanfare instead of a quiet log line.
     if (Math.abs(repDelta) >= 300 && !questLog.done.length) fx.repBurst = { delta: repDelta, total: reputation };

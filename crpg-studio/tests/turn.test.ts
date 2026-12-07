@@ -510,6 +510,11 @@ test("what a scene or talk did is the writer's tags, not the bookkeeper's readin
   assert.deepEqual(talk.afterChoices, ['북문으로 나간다', '핍에게 더 묻는다']);
   assert.ok((talk.goes as { do: string; to: string }[]).some(g => g.do === '북문으로 나간다' && g.to === '북문 초소'));
   assert.deepEqual([talk.reputationDelta, talk.completedQuests], [-10, []]);
+  // A settled action with no job (a trade done, a promise kept) opens no goal (Howard Lee 2026-12-05: 상처풀 교환, 조용히 지내기).
+  const traded = read('여기 상처풀이에요.\n---\n[대화 끝: 롱소드를 건네고 상처풀을 받는다]\n1. 롱소드를 건네고 상처풀을 받는다', 'talk');
+  assert.deepEqual([traded.endTalk, traded.nextAction, traded.task], [true, '롱소드를 건네고 상처풀을 받는다', '']);
+  const along = read('같이 가자.\n---\n[대화 끝: 북문으로 나간다 | 함께]\n1. 북문으로 나간다', 'talk');
+  assert.deepEqual([along.task, along.joins], ['', true]);
   const roll: Record<string, unknown> = {};
   readWritten({ body: {} as never, state: { characterValues: { str: 10 } } as never, data: roll, prewritten: '---\n[판정: str | 보통 | 이후 | 문을 연다 | 성공하면 열린다 | 실패하면 들킨다 | 믿음: 핍]', mode: '', partner: '' });
   assert.equal(roll.checkPerson, '핍');
@@ -1224,6 +1229,16 @@ test('number rules: like gap, giver goodwill, nothing paid twice after a fight',
 
 // Read from the old game code (c675a56) and put back: a price taken for a paid line (G57), region stories by fame (G77),
 // the cast cap per goal (G76), no harm in an arrival scene (G74).
+test('a goal paid in the scene takes the story\'s amount, not the game\'s purse too', () => {
+  const s0: Session = JSON.parse(renamePlaces(readFileSync(path.join(root, 'tests', 'fixtures', 'stuck-mudlane.json'), 'utf8')));
+  const g = gameOf(s0.gameId), job = '가게 앞 쓸기';
+  const at: Session = { ...s0, quests: [...(s0.quests || []), job], characterGold: 22, mode: 'talk', talkNpc: '말라키아' };
+  const close = (goldDelta: number) => applyReply(g, structuredClone(at), { line: '약속한 2골드예요.', choices: [], completedQuests: [job], goldDelta }, '다 쓸었어요.').session;
+  // Howard Lee 2026-12-05: 말라키아 handed the agreed 2, the writer wrote [골드: +2], and the game added its own 10 (+12).
+  assert.equal(close(2).characterGold, 24, 'the amount handed over in the story, once');
+  assert.ok(close(0).characterGold! > 22, 'no money in the scene: the game pays the goal');
+});
+
 test('a paid tip moves the writer\'s [골드] as given, region stories by fame, cast cap, arrival without harm', () => {
   const s0: Session = JSON.parse(renamePlaces(readFileSync(path.join(root, 'tests', 'fixtures', 'stuck-mudlane.json'), 'utf8')));
   const g = gameOf(s0.gameId), core = require('../app/_lib/game/core');
