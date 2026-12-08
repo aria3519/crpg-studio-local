@@ -40,7 +40,12 @@ export async function GET(request: Request) {
   // Every recorded turn, for where the story stood still (a save shows only where it is now).
   // shortcut: on this PC reads the whole file on each load; keep a running summary if it grows past ~500MB.
   const records = await readLines<TurnRecord>(RECORDS_FILE, cfEnv() ? RECORDS_ON_CF : Infinity);
-  return json({ ...betaReport(events, visitorSaves, games, await readIds(), Date.now(), records), members, maxAccounts: MAX_ACCOUNTS });
+  // The team's test accounts (이현욱 kakao, Kwon min jae kakao, Howard Lee google), left out of the turn total.
+  // shortcut: listed by hand; move to a flag on the account if the list keeps changing.
+  const testers = new Set(['415b179bbe0a', '9bd7778b7585', 'f5e86f6b9de5']);
+  return json({ ...betaReport(events, visitorSaves, games, await readIds(), Date.now(), records), members, maxAccounts: MAX_ACCOUNTS,
+    // Turns without the team's test accounts, which played far more than anyone (user 2026-12-08).
+    realTurns: events.filter(e => e.kind === 'turn' && !testers.has(e.pid)).length });
 }
 
 export async function POST(request: Request) {

@@ -5,7 +5,7 @@ import type { betaReport } from '../_lib/beta-report';
 type Member = { pid: string; id: string; memo: string; created: string; limit: number; used: number; disabled: boolean };
 // Minutes as 1시간 20분.
 const span = (m: number) => m >= 60 ? `${Math.floor(m / 60)}시간 ${m % 60}분` : `${m}분`;
-type Report = ReturnType<typeof betaReport> & { members: Member[]; maxAccounts: number };
+type Report = ReturnType<typeof betaReport> & { members: Member[]; maxAccounts: number; realTurns: number };
 type Player = Report['players'][number];
 
 const time = (iso: string) => new Date(iso).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -45,7 +45,7 @@ export default function Admin() {
     <div className="adminHead"><h1>베타 대시보드</h1><small title="이 서버가 돌리는 빌드: 커밋 내용 · 빌드 시각">빌드 {process.env.BUILD_LABEL}</small><button className="btn" onClick={() => void load()}>새로고침</button>{error && <small className="feedbackError">{error}</small>}</div>
     {process.env.BUILD_NOTES && <ul className="adminBuildNotes">{process.env.BUILD_NOTES.split('\n').map(c => { const [s, ...points] = c.split('\t'); return <li key={s}><b>{s}</b>{points.length > 0 && <ul>{points.map(p => <li key={p}>{p}</li>)}</ul>}</li>; })}</ul>}
     <div className="adminCards">
-      <div><small>가입자</small><b>{data.members.length}/{data.maxAccounts}</b></div><div><small>방문자</small><b>{s.players}</b></div><div><small>24시간 내 활동</small><b>{s.today}</b></div><div><small>총 턴</small><b>{s.turns}</b></div>
+      <div><small>가입자</small><b>{data.members.length}/{data.maxAccounts}</b></div><div><small>방문자</small><b>{s.players}</b></div><div><small>24시간 내 활동</small><b>{s.today}</b></div><div><small>총 턴</small><b>{data.realTurns}</b></div>
       <a href="#feedback" className={s.unread ? 'hot' : ''}><small>💬 안 읽은 의견</small><b>{s.unread}</b></a>
       <a href="#bugs" className={s.bugs ? 'hot' : ''}><small>🐞 버그 의심</small><b>{s.bugs}</b></a>
       <a href="#stuck" className={s.stuck ? 'hot' : ''}><small>⛔ 막힘</small><b>{s.stuck}</b></a>
